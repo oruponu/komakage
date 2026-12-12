@@ -27,6 +27,7 @@ func _initialize() -> void:
 	await _check_rebuild(main)
 	_check_flipped_board(main)
 	await _check_move_animation(main)
+	await _check_landing(main)
 	_check_carried_piece_lands_at_once(main)
 	await _check_drop_animation(main)
 	await _check_capture_after_landing(main)
@@ -423,6 +424,52 @@ func _check_move_animation(main: Node2D) -> void:
 	_expect("駒を動かす: 着いたら描く順を戻す", piece.z_index == 0)
 
 
+func _check_landing(main: Node2D) -> void:
+	var board_view = main.board_view
+	var state: PieceState = main.game_state.get_piece(3, 6)
+	var piece: Piece = board_view._node_for(state)
+	var base_scale := piece.scale
+
+	main.game_state.move_piece(state, 3, 5)
+	board_view.move_piece(state)
+	piece._lift_tween.custom_step(Piece.LIFT_SEC)
+	_expect("駒を動かす: 移動先に着く前に 1.15 倍に拡大する", piece.scale.is_equal_approx(base_scale * Piece.SELECTED_SCALE) and piece.position != _cell_position(3, 5))
+	await _wait_for_animation()
+	_expect("駒を動かす: 移動先に着いても 1.15 倍の大きさを保つ", piece.position == _cell_position(3, 5) and piece.scale.is_equal_approx(base_scale * Piece.SELECTED_SCALE))
+	board_view.land_piece(state)
+	piece._lift_tween.custom_step(Piece.LANDING_SEC / 2.0)
+	_expect("駒を動かす: 着いたら 0.06 秒で 0.96 倍に縮む", piece.scale.is_equal_approx(base_scale * Piece.LANDING_SCALE))
+	_expect("駒を動かす: 着いたら 0.06 秒で影を元のずらしと濃さに戻す", piece.lift == 0.0 and piece._shadow.modulate == Color("2a180866"))
+	piece._lift_tween.custom_step(Piece.LANDING_SEC / 2.0)
+	_expect("駒を動かす: 0.96 倍に縮んだあと 0.06 秒で元の大きさに戻る", piece.scale.is_equal_approx(base_scale))
+
+	var tapped: PieceState = main.game_state.get_piece(4, 6)
+	var tapped_piece: Piece = board_view._node_for(tapped)
+	board_view.hold(tapped, false)
+	tapped_piece._lift_tween.custom_step(Piece.LIFT_SEC / 2.0)
+	var half_scale := tapped_piece.scale
+	main.game_state.move_piece(tapped, 4, 5)
+	board_view.move_piece(tapped)
+	_expect("駒を動かす: その場で持った駒は拡大する途中で動かしてもその時点の大きさから拡大を続ける", tapped_piece.scale == half_scale and tapped_piece._lift_tween.is_running())
+	tapped_piece._lift_tween.custom_step(Piece.LIFT_SEC / 2.0)
+	_expect("駒を動かす: その場で持った駒は拡大する途中で動かしても 1.15 倍に拡大する", tapped_piece.scale.is_equal_approx(base_scale * Piece.SELECTED_SCALE))
+	await _wait_for_animation()
+
+	var mover: PieceState = main.game_state.get_piece(5, 6)
+	var mover_piece: Piece = board_view._node_for(mover)
+	var record: MoveRecord = await main.move_executor.execute(mover, 5, 5, PromotionMode.Type.FORCE_STAY)
+	_expect("駒を動かす: 元の大きさに戻ってから着手を終える", record != null and mover_piece.scale.is_equal_approx(base_scale) and not mover_piece._lift_tween.is_running())
+
+	var lifted: PieceState = main.game_state.get_piece(7, 6)
+	var lifted_piece: Piece = board_view._node_for(lifted)
+	board_view.hold(lifted, false)
+	lifted_piece._lift_tween.custom_step(Piece.LIFT_SEC)
+	main.game_state.move_piece(lifted, 7, 5)
+	board_view.place_piece(lifted)
+	_expect("place_piece: 拡大した駒を元の大きさに戻して置く", lifted_piece.scale.is_equal_approx(base_scale) and not lifted_piece._lift_tween.is_running())
+	_expect("place_piece: 拡大した駒の影を元のずらしと濃さに戻す", lifted_piece.lift == 0.0 and lifted_piece._shadow.modulate == Color("2a180866"))
+
+
 func _check_drop_animation(main: Node2D) -> void:
 	var board_view = main.board_view
 	var stand: PieceStand = main.sente_piece_stand
@@ -431,12 +478,15 @@ func _check_drop_animation(main: Node2D) -> void:
 	board_view.capture_piece(state)
 	stand.update_layout(true)
 	var piece: Piece = board_view._node_for(state)
+	var base_scale := piece.scale
 	var stand_position: Vector2 = board_view.position_of(state)
 
 	main.game_state.drop_piece(state, 4, 4)
 	board_view.drop_piece(state)
 	_expect("駒を打つ: 駒を盤に移す", piece.get_parent() == main.board)
 	_expect("駒を打つ: 駒台の位置から動き始める", piece.position.distance_to(stand_position) < 1.0)
+	piece._lift_tween.custom_step(Piece.LIFT_SEC)
+	_expect("駒を打つ: 打ったマスに着く前に 1.15 倍に拡大する", piece.scale.is_equal_approx(base_scale * Piece.SELECTED_SCALE) and piece.position != _cell_position(4, 4))
 
 	await _wait_for_animation()
 	_expect("駒を打つ: 打ったマスに着く", piece.position == _cell_position(4, 4))
@@ -484,12 +534,18 @@ func _check_carried_piece_lands_at_once(main: Node2D) -> void:
 	var board_view = main.board_view
 	var state: PieceState = main.game_state.get_piece(0, 6)
 	var piece: Piece = board_view._node_for(state)
+	var base_scale := piece.scale
 
 	board_view.hold(state)
 	piece.position = _cell_position(0, 5) + Vector2(30, -30)
 	main.game_state.move_piece(state, 0, 5)
 	board_view.move_piece(state)
 	_expect("駒を動かす: マウスで移動先のマスの上まで運んだ駒はすぐ中央に置く", piece.position == _cell_position(0, 5) and piece.z_index == 0)
+	_expect("駒を動かす: マウスで移動先のマスの上まで運んだ駒は拡大しない", piece.scale.is_equal_approx(base_scale))
+	board_view.land_piece(state)
+	piece._lift_tween.custom_step(Piece.LANDING_SEC / 2.0)
+	_expect("駒を動かす: マウスで移動先のマスの上まで運んだ駒も中央に置いたあと 0.96 倍に縮む", piece.scale.is_equal_approx(base_scale * Piece.LANDING_SCALE))
+	_settle(piece)
 
 
 func _check_promotion_flip(main: Node2D) -> void:
@@ -515,7 +571,7 @@ func _check_promotion_flip(main: Node2D) -> void:
 	board_view.place_piece(lance_state)
 	main.move_executor.execute(lance_state, 0, 1, PromotionMode.Type.FORCE_PROMOTE)
 	await create_timer(0.1).timeout
-	_expect("駒が成る: 成ることが決まっている手は動きながら裏返す", lance_piece.scale.x < base_scale.x and lance_piece.position != _cell_position(0, 1))
+	_expect("駒が成る: 成ることが決まっている手は動きながら裏返す", lance_piece.scale.x < lance_piece.scale.y and lance_piece.position != _cell_position(0, 1))
 	await _wait_for_animation()
 	_expect("駒が成る: 動きながら裏返した駒は移動先で成った駒の文字になる", lance_piece.position == _cell_position(0, 1) and lance_piece.label.text == "杏" and lance_piece.scale.is_equal_approx(base_scale))
 

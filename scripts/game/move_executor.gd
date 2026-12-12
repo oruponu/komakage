@@ -67,6 +67,7 @@ func _execute_move(state: PieceState, col: int, row: int, move_record: MoveRecor
 		_board_view.capture_piece(captured_state)
 
 	_audio_stream_player.play_place()
+	await _board_view.land_piece(state)
 
 	if flip_tween != null and flip_tween.is_running():
 		await flip_tween.finished
@@ -81,6 +82,7 @@ func _execute_drop(state: PieceState, col: int, row: int) -> void:
 	await _board_view.drop_piece(state)
 
 	_audio_stream_player.play_place()
+	await _board_view.land_piece(state)
 
 
 func undo(record: MoveRecord) -> void:

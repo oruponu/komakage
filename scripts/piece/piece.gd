@@ -5,6 +5,8 @@ extends Node2D
 
 const SELECTED_SCALE = 1.15
 const LIFT_SEC = 0.08
+const LANDING_SEC = 0.12
+const LANDING_SCALE = 0.96
 const FLIP_TIME_SEC = 0.3
 const FLIP_SHADE = Color(0.6, 0.6, 0.6)
 const SHADOW_TEXTURE: Texture2D = preload("res://assets/images/piece_shadow.png")
@@ -105,6 +107,28 @@ func lift_to(target: float) -> void:
 		return
 	_lift_tween = create_tween()
 	_lift_tween.tween_property(self, "lift", target, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func play_landing() -> void:
+	if _lift_tween != null:
+		_lift_tween.kill()
+	var half_time := LANDING_SEC / 2.0
+	_lift_tween = create_tween()
+	_lift_tween.tween_property(self, "lift", 0.0, half_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_lift_tween.parallel().tween_property(self, "squash", LANDING_SCALE, half_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_lift_tween.tween_property(self, "squash", 1.0, half_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	await _lift_tween.finished
+
+
+func stop_motion() -> void:
+	for tween: Tween in [_lift_tween, _flip_tween]:
+		if tween != null:
+			tween.kill()
+	lift = 0.0
+	squash = 1.0
+	flip_ratio = 1.0
+	modulate = Color.WHITE
+	refresh_display()
 
 
 func play_flip() -> void:
