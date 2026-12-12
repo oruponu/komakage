@@ -58,7 +58,10 @@ var state: PieceState = null
 var is_held: bool = false
 var follows_mouse: bool = false
 var is_board_flipped: bool = false
-var is_in_flight: bool = false
+var is_in_flight: bool = false:
+	set(value):
+		is_in_flight = value
+		z_index = 10 if value else 0
 var lift: float = 0.0:
 	set(value):
 		lift = value

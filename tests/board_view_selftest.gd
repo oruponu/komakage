@@ -556,6 +556,7 @@ func _check_capture_flight(main: Node2D) -> void:
 	await _wait_for_animation()
 	_expect("駒を取る: 先手が取った駒は駒台に着いたら回転を 0° にする", piece.rotation_degrees == 0.0)
 	_expect("駒を取る: 駒台に着いたら 0.96 倍に縮まずに元の大きさに戻る", piece.squash == 1.0 and piece.scale.is_equal_approx(base_scale))
+	_expect("駒を取る: 駒台に着いたら描く順を戻す", piece.z_index == 0)
 	_expect("駒台: piece_at は駒台の枠で元の大きさに戻った駒を返す", stand.piece_at(piece.position) == captured)
 
 	var first: PieceState = main.game_state.get_piece(3, 2)
@@ -563,6 +564,7 @@ func _check_capture_flight(main: Node2D) -> void:
 	var first_piece: Piece = board_view._node_for(first)
 	main.game_state.capture(first)
 	board_view.capture_piece(first)
+	_expect("駒を取る: 駒台へ動いている駒は駒台のほかの駒より手前に描く", first_piece.z_index > piece.z_index and piece.visible)
 	first_piece._lift_tween.custom_step(Piece.LIFT_SEC)
 	main.game_state.capture(second)
 	board_view.capture_piece(second)
