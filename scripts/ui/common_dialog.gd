@@ -11,9 +11,13 @@ const CHOICE_SEPARATION = 16
 const CHOICE_GAP = 12
 const ROW_LABEL_WIDTH = 64
 const ROW_LABEL_GAP = 16
+const OPEN_SEC = 0.15
+const CLOSE_SEC = 0.1
+const OPEN_SCALE = 0.96
 
 
 @onready var overlay: ColorRect = $Overlay
+@onready var panel: PanelContainer = $Overlay/PanelContainer
 @onready var message_label: Label = $Overlay/PanelContainer/VBoxContainer/MessageLabel
 @onready var yes_button: Button = $Overlay/PanelContainer/VBoxContainer/HBoxContainer/YesButton
 @onready var no_button: Button = $Overlay/PanelContainer/VBoxContainer/HBoxContainer/NoButton
@@ -25,11 +29,15 @@ var _choice_lists: Array[HBoxContainer] = []
 var _choice_buttons: Array[Array] = []
 var _choice_groups: Array[ButtonGroup] = []
 var _is_setting_choices: bool = false
+var is_open: bool = false
+var _tween: Tween
 
 
 func _ready() -> void:
 	yes_button.pressed.connect(_on_yes_pressed)
 	no_button.pressed.connect(_on_no_pressed)
+	panel.resized.connect(_on_panel_resized)
+	_on_panel_resized()
 
 	_choice_box = VBoxContainer.new()
 	_choice_box.add_theme_constant_override("separation", CHOICE_SEPARATION)
@@ -49,7 +57,6 @@ func ask_user_with_choices(message: String, row_labels: Array[String], rows: Arr
 	_choice_box.show()
 	_set_choices(row_labels, rows, selected)
 	var result: bool = await _ask(message, yes_text, no_text, is_destructive)
-	_choice_box.hide()
 	var chosen: Array[int] = []
 	if not result:
 		return chosen
@@ -89,9 +96,36 @@ func _ask(message: String, yes_text: String, no_text: String, is_destructive: bo
 	else:
 		no_button.show()
 
+	if _tween != null:
+		_tween.kill()
+	is_open = true
+	overlay.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
+	overlay.modulate.a = 0.0
+	panel.scale = Vector2.ONE * OPEN_SCALE
 	show()
+	_tween = create_tween().set_parallel()
+	_tween.tween_property(overlay, "modulate:a", 1.0, OPEN_SEC).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(panel, "scale", Vector2.ONE, OPEN_SEC).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	var result: bool = await decided
 	return result
+
+
+func _close(result: bool) -> void:
+	if not is_open:
+		return
+	is_open = false
+	overlay.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	get_viewport().gui_release_focus()
+	if _tween != null:
+		_tween.kill()
+	_tween = create_tween()
+	_tween.tween_property(overlay, "modulate:a", 0.0, CLOSE_SEC)
+	_tween.finished.connect(hide)
+	decided.emit(result)
+
+
+func _on_panel_resized() -> void:
+	panel.pivot_offset = panel.size / 2.0
 
 
 func _set_choices(row_labels: Array[String], rows: Array, selected: Array[int]) -> void:
@@ -151,10 +185,8 @@ func _on_choice_toggled(pressed: bool, row: int, index: int) -> void:
 
 
 func _on_yes_pressed() -> void:
-	hide()
-	decided.emit(true)
+	_close(true)
 
 
 func _on_no_pressed() -> void:
-	hide()
-	decided.emit(false)
+	_close(false)

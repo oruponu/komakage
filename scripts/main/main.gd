@@ -114,7 +114,7 @@ func _on_history_entries_changed() -> void:
 
 
 func _on_new_game_button_pressed() -> void:
-	if common_dialog.visible:
+	if common_dialog.is_open:
 		return
 	input_controller.cancel_holding()
 

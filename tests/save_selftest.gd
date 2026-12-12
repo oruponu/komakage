@@ -383,6 +383,11 @@ func _check_cancel_new_game_keeps_level() -> void:
 	await process_frame
 	_expect("新規対局: 「はじめない」を選ぶと強さを変えない", main.settings.ai_level == AiLevel.Level.NORMAL and _read_save().get("level") == 1)
 	_expect("新規対局: 「はじめない」を選ぶと指した手を残す", main.game_state.move_history.size() == 1)
+	main._on_new_game_button_pressed()
+	main.common_dialog._on_no_pressed()
+	main._on_new_game_button_pressed()
+	_expect("新規対局: 「はじめない」を選んでダイアログが閉じる途中でも「新規対局」を押すとダイアログを出す", main.common_dialog.is_open)
+	main.common_dialog._on_no_pressed()
 	await _finish_main(main)
 
 

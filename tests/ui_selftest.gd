@@ -12,6 +12,7 @@ func _initialize() -> void:
 	_check_theme()
 	await _check_choice_button()
 	await _check_dialog()
+	await _check_dialog_motion()
 	await _check_win_rate_bar()
 	await _check_turn_card()
 
@@ -118,6 +119,7 @@ func _check_dialog() -> void:
 	_expect("見出し: 文字の大きさは 20px", dialog.choice_row_label(0).get_theme_font_size(&"font_size") == 20)
 	_expect("見出し: 入力を受けない", dialog.choice_row_label(0).mouse_filter == Control.MOUSE_FILTER_IGNORE)
 	await process_frame
+	dialog._tween.custom_step(1.0)
 	var buttons_y := [dialog.yes_button.global_position.y, dialog.no_button.global_position.y]
 	var panel_height := panel.size.y
 	dialog.choice_button(0, 1).button_pressed = true
@@ -171,6 +173,49 @@ func _check_dialog() -> void:
 	_expect("ダイアログ: ほかのことを聞くときは選択肢のボタンを隠す", choice_buttons.all(func(b: Button) -> bool: return not b.is_visible_in_tree()))
 	dialog._on_no_pressed()
 
+	dialog.queue_free()
+	await process_frame
+
+
+func _check_dialog_motion() -> void:
+	var dialog: CommonDialog = load("res://scenes/ui/common_dialog.tscn").instantiate()
+	root.add_child(dialog)
+	await process_frame
+	var answers: Array[bool] = []
+	var ask := func() -> void: answers.append(await dialog.ask_user("成りますか？", "成る", "成らない"))
+	ask.call()
+	_expect("ダイアログ: 開いた直後はパネルと背景を透明にし、パネルを 0.96 倍にする", dialog.is_open and dialog.visible and dialog.overlay.modulate.a == 0.0 and dialog.panel.scale == Vector2.ONE * CommonDialog.OPEN_SCALE)
+	_expect("ダイアログ: パネルの中央を基準に拡大する", dialog.panel.pivot_offset == dialog.panel.size / 2.0)
+	dialog._tween.custom_step(CommonDialog.OPEN_SEC)
+	_expect("ダイアログ: 0.15 秒でパネルと背景を不透明にし、パネルを元の大きさに戻す", dialog.overlay.modulate.a == 1.0 and dialog.panel.scale == Vector2.ONE)
+	dialog._on_yes_pressed()
+	_expect("ダイアログ: 「成る」を押すと閉じきる前に結果を返す", answers == [true])
+	_expect("ダイアログ: 閉じる途中は表示を残し、入力を受けない状態にする", dialog.visible and not dialog.is_open and dialog.overlay.mouse_behavior_recursive == Control.MOUSE_BEHAVIOR_DISABLED)
+	dialog._on_yes_pressed()
+	dialog._on_no_pressed()
+	_expect("ダイアログ: 閉じる途中で「成る」「成らない」を押しても結果を再び返さない", answers == [true])
+	dialog._tween.custom_step(CommonDialog.CLOSE_SEC)
+	_expect("ダイアログ: 0.1 秒でパネルと背景を透明にして隠す", dialog.overlay.modulate.a == 0.0 and not dialog.visible)
+
+	ask.call()
+	dialog._on_no_pressed()
+	ask.call()
+	dialog._tween.custom_step(1.0)
+	_expect("ダイアログ: 閉じる途中で開き直すと隠さずにパネルと背景を不透明に戻し、入力を受ける状態にする", dialog.visible and dialog.is_open and dialog.overlay.modulate.a == 1.0 and dialog.overlay.mouse_behavior_recursive == Control.MOUSE_BEHAVIOR_INHERITED)
+	dialog._on_yes_pressed()
+	dialog._tween.custom_step(1.0)
+	ask.call()
+	dialog._on_yes_pressed()
+	_expect("ダイアログ: 開く途中で「成る」を押しても結果を返す", answers == [true, false, true, true])
+	dialog._tween.custom_step(1.0)
+
+	var choices := [null]
+	var ask_choices := func() -> void: choices[0] = await dialog.ask_user_with_choices("対局をはじめますか？", ["対局"], [["AIと対局", "ふたりで対局"]], [0], "はじめる", "はじめない")
+	ask_choices.call()
+	dialog._tween.custom_step(1.0)
+	dialog._on_yes_pressed()
+	_expect("ダイアログ: 閉じる途中は選択肢のボタンを表示したままにする", choices[0] == [0] and dialog.choice_button(0, 0).is_visible_in_tree())
+	dialog._tween.custom_step(1.0)
 	dialog.queue_free()
 	await process_frame
 
