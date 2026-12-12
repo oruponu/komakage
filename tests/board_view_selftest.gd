@@ -33,6 +33,7 @@ func _initialize() -> void:
 	await _check_capture_after_landing(main)
 	await _check_promotion_flip(main)
 	await _check_input_blocked_while_moving(main)
+	await _check_capture_flight(main)
 
 	main.queue_free()
 	for i in 10:
@@ -528,6 +529,82 @@ func _check_input_blocked_while_moving(main: Node2D) -> void:
 	await _wait_for_animation()
 	_expect("着手: 駒が着いたあと AI が指す", main.game_state.move_count == 2)
 	_expect("着手: AI の駒が動き終えたら新規対局を押せる", not main.new_game_button.disabled)
+
+
+func _check_capture_flight(main: Node2D) -> void:
+	var board_view = main.board_view
+	main._reset_game(MatchSettings.new())
+	await process_frame
+	var stand: PieceStand = main.sente_piece_stand
+	var captured: PieceState = main.game_state.get_piece(1, 2)
+	var piece: Piece = board_view._node_for(captured)
+	var base_scale := piece.scale
+	var start_position := stand.to_local(piece.global_position)
+	main.game_state.capture(captured)
+	board_view.capture_piece(captured)
+	_expect("駒を取る: 取った後手の駒は 180° 回転させたまま駒台へ動き始める", is_equal_approx(fposmod(piece.rotation_degrees, 360.0), 180.0) and piece.position.distance_to(start_position) < 1.0)
+	_expect("駒台: piece_at は駒台へ動いている駒を返さない", stand.piece_at(piece.position) == null)
+	var target := stand._slot_center(0)
+	stand._layout_tweens[0].custom_step(GameConfig.PIECE_MOVE_TIME_SEC / 2.0)
+	_expect("駒を取る: 取った駒は終わりにかけて減速しながら駒台へ動く", piece.position.distance_to(target) < start_position.distance_to(target) * 0.2)
+	piece._lift_tween.custom_step(Piece.LIFT_SEC)
+	_expect("駒を取る: 駒台へ動く途中で 1.15 倍に拡大する", piece.scale.is_equal_approx(base_scale * Piece.SELECTED_SCALE))
+	piece._turn_tween.custom_step(GameConfig.PIECE_MOVE_TIME_SEC / 2.0)
+	_expect("駒を取る: 駒台へ動く途中で 180° から時計回りに回転する", fposmod(piece.rotation_degrees, 360.0) > 180.0 and fposmod(piece.rotation_degrees, 360.0) < 360.0)
+	stand._layout_tweens[0].custom_step(GameConfig.PIECE_MOVE_TIME_SEC)
+	_expect("駒台: piece_at は駒台の枠に着いて元の大きさに戻る途中の駒を返さない", piece.position == target and stand.piece_at(piece.position) == null)
+	await _wait_for_animation()
+	_expect("駒を取る: 先手が取った駒は駒台に着いたら回転を 0° にする", piece.rotation_degrees == 0.0)
+	_expect("駒を取る: 駒台に着いたら 0.96 倍に縮まずに元の大きさに戻る", piece.squash == 1.0 and piece.scale.is_equal_approx(base_scale))
+	_expect("駒台: piece_at は駒台の枠で元の大きさに戻った駒を返す", stand.piece_at(piece.position) == captured)
+
+	var first: PieceState = main.game_state.get_piece(3, 2)
+	var second: PieceState = main.game_state.get_piece(5, 2)
+	var first_piece: Piece = board_view._node_for(first)
+	main.game_state.capture(first)
+	board_view.capture_piece(first)
+	first_piece._lift_tween.custom_step(Piece.LIFT_SEC)
+	main.game_state.capture(second)
+	board_view.capture_piece(second)
+	_expect("駒を取る: 駒台へ動いている駒と同じ種類の駒を取ると先に取った駒の動きを止める", not first_piece.is_in_flight and first_piece.scale.is_equal_approx(base_scale) and first_piece.rotation_degrees == 0.0)
+	_expect("駒を取る: 駒台へ動いている駒と同じ種類の駒を取ると先に取った駒を隠す", not first_piece.visible)
+
+	var rook: PieceState = main.game_state.get_piece(1, 1)
+	var bishop: PieceState = main.game_state.get_piece(7, 1)
+	var rook_piece: Piece = board_view._node_for(rook)
+	main.game_state.capture(rook)
+	board_view.capture_piece(rook)
+	main.game_state.capture(bishop)
+	board_view.capture_piece(bishop)
+	await _wait_for_animation()
+	_expect("駒を取る: 駒台へ動く途中でほかの駒を取ると並べ直した駒台の枠に着く", rook_piece.position == stand._slot_center(2))
+	_expect("駒を取る: 駒台へ動く途中でほかの駒を取っても回転を 0° にして元の大きさに戻る", rook_piece.rotation_degrees == 0.0 and rook_piece.scale.is_equal_approx(base_scale) and not rook_piece.is_in_flight)
+
+	var reviving: PieceState = main.game_state.get_piece(3, 0)
+	var reviving_piece: Piece = board_view._node_for(reviving)
+	main.game_state.capture(reviving)
+	board_view.capture_piece(reviving)
+	main.game_state.uncapture(reviving, 3, 0, false)
+	board_view.revive_piece(reviving)
+	_expect("revive_piece: 駒台へ動いている駒は動きを止めて元のマスに戻す", not reviving_piece.is_in_flight and reviving_piece.scale.is_equal_approx(base_scale) and is_equal_approx(reviving_piece.rotation_degrees, 180.0) and reviving_piece.position == _cell_position(3, 0))
+
+	var landing: PieceState = main.game_state.get_piece(2, 2)
+	var landing_piece: Piece = board_view._node_for(landing)
+	main.game_state.capture(landing)
+	board_view.capture_piece(landing)
+	landing_piece._lift_tween.custom_step(Piece.LIFT_SEC)
+	for tween: Tween in stand._layout_tweens.duplicate():
+		tween.custom_step(GameConfig.PIECE_MOVE_TIME_SEC)
+	_expect("駒を取る: 駒台の枠に着いた直後は元の大きさに戻りきらない", landing_piece.is_in_flight and landing_piece.lift > 0.0)
+	stand.update_layout(true)
+	_expect("update_layout: アニメーションなしで並べ直すと駒台の枠に着いて元の大きさに戻る途中の駒の動きを止める", not landing_piece.is_in_flight and landing_piece.scale.is_equal_approx(base_scale))
+
+	var turning: PieceState = main.game_state.get_piece(6, 2)
+	var turning_piece: Piece = board_view._node_for(turning)
+	main.game_state.capture(turning)
+	board_view.capture_piece(turning)
+	stand.update_layout(true)
+	_expect("update_layout: アニメーションなしで並べ直すと駒台へ動いている駒の動きを止める", not turning_piece.is_in_flight and turning_piece.scale.is_equal_approx(base_scale) and turning_piece.rotation_degrees == 0.0)
 
 
 func _check_carried_piece_lands_at_once(main: Node2D) -> void:

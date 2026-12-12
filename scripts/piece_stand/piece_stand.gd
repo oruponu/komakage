@@ -74,7 +74,13 @@ func add_piece(piece: Piece, immediate: bool = false) -> void:
 
 	move_child(piece, 0)
 
-	piece.refresh_display()
+	if immediate:
+		piece.stop_motion()
+	else:
+		piece.refresh_display(false)
+		piece.is_in_flight = true
+		piece.lift_to(1.0)
+		piece.turn_to_facing()
 
 	update_layout(immediate)
 
@@ -88,7 +94,7 @@ func piece_at(local_pos: Vector2) -> PieceState:
 	var half := GameConfig.GRID_SIZE / 2.0
 	var cell_size := Vector2(GameConfig.GRID_SIZE, GameConfig.GRID_SIZE)
 	for child in get_children():
-		if child is Piece and child.visible and not child.follows_mouse:
+		if child is Piece and child.visible and not child.follows_mouse and not child.is_in_flight:
 			if Rect2(child.position - Vector2(half, half), cell_size).has_point(local_pos):
 				return child.state
 	return null
@@ -123,23 +129,36 @@ func update_layout(immediate: bool = false) -> void:
 
 		if immediate:
 			representative.position = target_pos
+			if representative.is_in_flight:
+				representative.stop_motion()
 
 			for i in range(1, pieces.size()):
 				pieces[i].visible = false
 				pieces[i].position = target_pos
+				if pieces[i].is_in_flight:
+					pieces[i].stop_motion()
 		else:
 			var distance := representative.position.distance_to(target_pos)
 			var is_capturing := distance > GameConfig.GRID_SIZE
 
 			var tween := create_tween()
 			_layout_tweens.append(tween)
-			tween.tween_property(representative, "position", target_pos, 0.2)
+			tween.tween_property(representative, "position", target_pos, GameConfig.PIECE_MOVE_TIME_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			if representative.is_in_flight:
+				if is_capturing:
+					tween.tween_callback(representative.finish_flight)
+				else:
+					representative.finish_flight()
 
 			if is_capturing:
 				tween.tween_callback(update_layout)
 
 			for i in range(1, pieces.size()):
-				if not is_capturing:
+				if pieces[i].is_in_flight:
+					pieces[i].stop_motion()
+					pieces[i].visible = false
+					pieces[i].position = target_pos
+				elif not is_capturing:
 					pieces[i].visible = false
 					pieces[i].position = target_pos
 

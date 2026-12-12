@@ -58,6 +58,7 @@ var state: PieceState = null
 var is_held: bool = false
 var follows_mouse: bool = false
 var is_board_flipped: bool = false
+var is_in_flight: bool = false
 var lift: float = 0.0:
 	set(value):
 		lift = value
@@ -74,6 +75,7 @@ var _base_scale := Vector2.ONE
 var _shadow: Sprite2D = null
 var _lift_tween: Tween
 var _flip_tween: Tween
+var _turn_tween: Tween
 
 
 func _ready() -> void:
@@ -121,14 +123,42 @@ func play_landing() -> void:
 
 
 func stop_motion() -> void:
-	for tween: Tween in [_lift_tween, _flip_tween]:
+	for tween: Tween in [_lift_tween, _flip_tween, _turn_tween]:
 		if tween != null:
 			tween.kill()
+	is_in_flight = false
 	lift = 0.0
 	squash = 1.0
 	flip_ratio = 1.0
 	modulate = Color.WHITE
 	refresh_display()
+
+
+func finish_flight() -> void:
+	lift_to(0.0)
+	if _lift_tween != null and _lift_tween.is_valid():
+		_lift_tween.finished.connect(func() -> void: is_in_flight = false)
+	else:
+		is_in_flight = false
+
+
+func facing_degrees() -> float:
+	return 180.0 if state.is_gote != is_board_flipped else 0.0
+
+
+func turn_to_facing() -> void:
+	if _turn_tween != null:
+		_turn_tween.kill()
+	if is_equal_approx(fposmod(rotation_degrees, 360.0), facing_degrees()):
+		return
+	_turn_tween = create_tween()
+	_turn_tween.tween_method(_set_turn, rotation, rotation + PI, GameConfig.PIECE_MOVE_TIME_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_turn_tween.tween_callback(func() -> void: _set_turn(deg_to_rad(facing_degrees())))
+
+
+func _set_turn(radians: float) -> void:
+	rotation = radians
+	_apply_motion()
 
 
 func play_flip() -> void:
@@ -147,7 +177,7 @@ func start_flip() -> Tween:
 	return tween
 
 
-func refresh_display() -> void:
+func refresh_display(snaps_rotation: bool = true) -> void:
 	if state == null or not PIECE_DATA.has(state.piece_type):
 		label.text = "？"
 		return
@@ -165,7 +195,8 @@ func refresh_display() -> void:
 	else:
 		label.modulate = Color.BLACK
 
-	rotation_degrees = 180 if state.is_gote != is_board_flipped else 0
+	if snaps_rotation:
+		rotation_degrees = facing_degrees()
 	_apply_motion()
 
 
