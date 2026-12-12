@@ -45,6 +45,12 @@ func _cell_position(col: int, row: int) -> Vector2:
 	return _main.board.cell_to_position(col, row)
 
 
+func _settle(piece: Piece) -> void:
+	for tween: Tween in [piece._lift_tween, piece._flip_tween]:
+		if tween != null and tween.is_valid():
+			tween.custom_step(1.0)
+
+
 func _expect(label: String, condition: bool) -> void:
 	if condition:
 		print("PASS: ", label)
@@ -167,10 +173,24 @@ func _check_hold_in_place(main: Node2D) -> void:
 	board_view.hold(state, false)
 	_expect("その場で持つ: 駒を持ち上げる", piece.is_held and piece.z_index == 10)
 	_expect("その場で持つ: マウスに追従しない", not piece.follows_mouse)
-	_expect("その場で持つ: 拡大する", piece.scale.is_equal_approx(base_scale * Piece.SELECTED_SCALE))
+	_expect("その場で持つ: 持った直後は 1.15 倍まで拡大しきらない", piece.scale.x < base_scale.x * Piece.SELECTED_SCALE and piece.lift < 1.0)
+	piece._lift_tween.custom_step(Piece.LIFT_SEC)
+	_expect("その場で持つ: 0.08 秒で 1.15 倍に拡大する", piece.scale.is_equal_approx(base_scale * Piece.SELECTED_SCALE) and piece.lift == 1.0)
 	board_view.release(state, true)
+	_expect("その場で持つ: 離した直後は元の大きさに戻りきらない", piece.lift > 0.0)
+	piece._lift_tween.custom_step(Piece.LIFT_SEC)
 	_expect("その場で持つ: 離すと元の大きさに戻る", piece.scale.is_equal_approx(base_scale))
 	_expect("その場で持つ: 離しても元のマスのまま", piece.position == _cell_position(8, 6))
+
+	board_view.hold(state, false)
+	piece._lift_tween.custom_step(Piece.LIFT_SEC / 2.0)
+	var half_lift := piece.lift
+	board_view.release(state, true)
+	_expect("その場で持つ: 拡大する途中で離すとその時点の大きさから縮む", piece.lift == half_lift and piece._lift_tween.is_running())
+	piece._lift_tween.custom_step(Piece.LIFT_SEC * half_lift * 0.9)
+	_expect("その場で持つ: 拡大する途中で離すと縮む量に比例した時間がたつまで元の大きさに戻りきらない", piece.lift > 0.0)
+	piece._lift_tween.custom_step(Piece.LIFT_SEC * half_lift * 0.1)
+	_expect("その場で持つ: 拡大する途中で離すと縮む量に比例した時間で元の大きさに戻る", piece.lift == 0.0 and piece.scale.is_equal_approx(base_scale))
 
 	board_view.hold(state)
 	_expect("追従して持つ: マウスに追従する", piece.follows_mouse)
@@ -184,6 +204,7 @@ func _check_hold_in_place(main: Node2D) -> void:
 	board_view.hold(hand_state, false)
 	_expect("その場で持つ: 持ち駒は駒台の同じ位置に残る", hand_piece.get_parent() == main.sente_piece_stand and hand_piece.position == hand_position and hand_piece.visible)
 	board_view.release(hand_state, true)
+	_settle(hand_piece)
 	_expect("その場で持つ: 持ち駒を離すと元の大きさに戻る", hand_piece.scale.is_equal_approx(base_scale))
 
 	board.show_selection(Vector2i(3, 4))
@@ -262,6 +283,7 @@ func _check_touch_input(main: Node2D) -> void:
 	var base_scale := piece.scale
 	input.handle_tap(Vector2i(2, 6), state, true)
 	_expect("タッチ: 駒を選ぶ", piece.is_held and not piece.follows_mouse)
+	_settle(piece)
 	_expect("タッチ: 選んだ駒を拡大する", piece.scale.is_equal_approx(base_scale * Piece.SELECTED_SCALE))
 	_expect("タッチ: 選んだ駒のマスに選択枠を出す", board._selection_rect.visible and board._selection_rect.position == Vector2(2 * 70, 6 * 70))
 	_expect("タッチ: ガイドを出す", board._active_guides.size() == 1)
@@ -270,10 +292,12 @@ func _check_touch_input(main: Node2D) -> void:
 	var other_piece: Piece = board_view._node_for(other_state)
 	input.handle_tap(Vector2i(6, 6), other_state, true)
 	_expect("タッチ: 自分の別の駒をタップすると選択を切り替える", other_piece.is_held and not piece.is_held)
+	_settle(piece)
 	_expect("タッチ: 切り替え前の駒は元の大きさに戻る", piece.scale.is_equal_approx(base_scale))
 	_expect("タッチ: 選択枠も切り替えた駒のマスに移る", board._selection_rect.position == Vector2(6 * 70, 6 * 70))
 
 	input.handle_tap(Vector2i(6, 6), other_state, true)
+	_settle(other_piece)
 	_expect("タッチ: 選択中の駒をもう一度タップすると解除する", not other_piece.is_held and other_piece.scale.is_equal_approx(base_scale))
 	_expect("タッチ: 解除で選択枠を消す", not board._selection_rect.visible)
 	_expect("タッチ: 解除でガイドを消す", board._active_guides.is_empty())
@@ -288,6 +312,7 @@ func _check_touch_input(main: Node2D) -> void:
 
 	input.handle_tap(Vector2i(2, 6), state, true)
 	input.cancel_holding()
+	_settle(piece)
 	_expect("タッチ: ボタンなどからのキャンセルで解除する", not piece.is_held and piece.scale.is_equal_approx(base_scale))
 	_expect("タッチ: ボタンなどからのキャンセルで選択枠を消す", not board._selection_rect.visible)
 
@@ -476,6 +501,8 @@ func _check_promotion_flip(main: Node2D) -> void:
 	main.game_state.set_promoted(state, true)
 	board_view.flip_piece(state)
 	_expect("駒が成る: 裏返る途中までは成る前の文字のまま", piece.label.text == "歩")
+	piece._flip_tween.custom_step(Piece.FLIP_TIME_SEC / 4.0)
+	_expect("駒が成る: 裏返る途中は縦の大きさを変えずに横幅を縮める", piece.scale.x < base_scale.x and piece.scale.y == base_scale.y)
 
 	await _wait_for_animation()
 	_expect("駒が成る: 裏返ると成った駒の文字になる", piece.label.text == "と")

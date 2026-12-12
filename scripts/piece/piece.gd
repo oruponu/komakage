@@ -4,6 +4,7 @@ extends Node2D
 
 
 const SELECTED_SCALE = 1.15
+const LIFT_SEC = 0.08
 const FLIP_TIME_SEC = 0.3
 const FLIP_SHADE = Color(0.6, 0.6, 0.6)
 const SHADOW_TEXTURE: Texture2D = preload("res://assets/images/piece_shadow.png")
@@ -55,8 +56,22 @@ var state: PieceState = null
 var is_held: bool = false
 var follows_mouse: bool = false
 var is_board_flipped: bool = false
+var lift: float = 0.0:
+	set(value):
+		lift = value
+		_apply_motion()
+var squash: float = 1.0:
+	set(value):
+		squash = value
+		_apply_motion()
+var flip_ratio: float = 1.0:
+	set(value):
+		flip_ratio = value
+		_apply_motion()
 var _base_scale := Vector2.ONE
 var _shadow: Sprite2D = null
+var _lift_tween: Tween
+var _flip_tween: Tween
 
 
 func _ready() -> void:
@@ -66,7 +81,7 @@ func _ready() -> void:
 	_shadow.scale = SHADOW_SCALE
 	add_child(_shadow)
 	move_child(_shadow, 0)
-	_update_shadow()
+	_apply_motion()
 
 
 func _process(_delta: float) -> void:
@@ -78,8 +93,18 @@ func set_held(held: bool, follows: bool) -> void:
 	is_held = held
 	follows_mouse = held and follows
 	z_index = 10 if held else 0
-	scale = _base_scale * SELECTED_SCALE if held and not follows else _base_scale
-	_update_shadow()
+	lift_to(1.0 if held and not follows else 0.0)
+
+
+func lift_to(target: float) -> void:
+	if _lift_tween != null:
+		_lift_tween.kill()
+	var duration := LIFT_SEC * absf(target - lift)
+	if is_zero_approx(duration):
+		lift = target
+		return
+	_lift_tween = create_tween()
+	_lift_tween.tween_property(self, "lift", target, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func play_flip() -> void:
@@ -89,10 +114,11 @@ func play_flip() -> void:
 func start_flip() -> Tween:
 	var half_time := FLIP_TIME_SEC / 2.0
 	var tween := create_tween()
-	tween.tween_property(self, "scale:x", 0.0, half_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_flip_tween = tween
+	tween.tween_property(self, "flip_ratio", 0.0, half_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	tween.parallel().tween_property(self, "modulate", FLIP_SHADE, half_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	tween.tween_callback(refresh_display)
-	tween.tween_property(self, "scale:x", _base_scale.x, half_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self, "flip_ratio", 1.0, half_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tween.parallel().tween_property(self, "modulate", Color.WHITE, half_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	return tween
 
@@ -116,15 +142,15 @@ func refresh_display() -> void:
 		label.modulate = Color.BLACK
 
 	rotation_degrees = 180 if state.is_gote != is_board_flipped else 0
-	_update_shadow()
+	_apply_motion()
 
 
-func _update_shadow() -> void:
+func _apply_motion() -> void:
 	if _shadow == null:
 		return
 
-	var lifted := is_held and not follows_mouse
-	var offset := HELD_SHADOW_OFFSET if lifted else SHADOW_OFFSET
-	var current_scale := _base_scale * (SELECTED_SCALE if lifted else 1.0)
-	_shadow.position = offset.rotated(-rotation) / current_scale
-	_shadow.modulate = HELD_SHADOW_COLOR if lifted else SHADOW_COLOR
+	var current_scale := _base_scale * lerpf(1.0, SELECTED_SCALE, lift) * squash
+	scale = current_scale
+	scale.x *= flip_ratio
+	_shadow.position = SHADOW_OFFSET.lerp(HELD_SHADOW_OFFSET, lift).rotated(-rotation) / current_scale
+	_shadow.modulate = SHADOW_COLOR.lerp(HELD_SHADOW_COLOR, lift)

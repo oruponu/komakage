@@ -35,6 +35,12 @@ func _initialize() -> void:
 	quit(1 if _failures > 0 else 0)
 
 
+func _settle(piece: Piece) -> void:
+	for tween: Tween in [piece._lift_tween, piece._flip_tween]:
+		if tween != null and tween.is_valid():
+			tween.custom_step(1.0)
+
+
 func _expect(label: String, condition: bool) -> void:
 	if condition:
 		print("PASS: ", label)
@@ -147,8 +153,12 @@ func _check_piece_shadow(main: Node2D) -> void:
 	_expect("駒の影: 後手の駒の影も画面の右下 (2, 4) にずらす", _shadow_offset(gote).is_equal_approx(Vector2(2, 4)))
 	_expect("駒の影: 白の画像に半透明の焦げ茶を掛ける", sente._shadow.modulate == Color("2a180866"))
 	sente.set_held(true, false)
+	sente._lift_tween.custom_step(Piece.LIFT_SEC / 2.0)
+	_expect("駒の影: その場で持って拡大する途中の駒の影は (2, 4) と (3, 7) のあいだにずらし、濃さも両者のあいだにする", _shadow_offset(sente).x > 2.0 and _shadow_offset(sente).x < 3.0 and _shadow_offset(sente).y > 4.0 and _shadow_offset(sente).y < 7.0 and sente._shadow.modulate.a > Color("2a180866").a and sente._shadow.modulate.a < Color("2a180880").a)
+	_settle(sente)
 	_expect("駒の影: その場で持った駒の影は (3, 7) にずらして濃くする", _shadow_offset(sente).is_equal_approx(Vector2(3, 7)) and sente._shadow.modulate == Color("2a180880"))
 	sente.set_held(false, false)
+	_settle(sente)
 	_expect("駒の影: 離すと元のずらしと濃さに戻る", _shadow_offset(sente).is_equal_approx(Vector2(2, 4)) and sente._shadow.modulate == Color("2a180866"))
 	main.game_state.set_promoted(gote.state, true)
 	await gote.play_flip()
