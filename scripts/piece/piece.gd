@@ -65,7 +65,7 @@ var is_board_flipped: bool = false
 var is_in_flight: bool = false:
 	set(value):
 		is_in_flight = value
-		z_index = 10 if value else 0
+		z_index = RAISED_Z_INDEX if value else 0
 var lift: float = 0.0:
 	set(value):
 		lift = value
@@ -106,7 +106,7 @@ func _process(_delta: float) -> void:
 func set_held(held: bool, follows: bool) -> void:
 	is_held = held
 	follows_mouse = held and follows
-	z_index = 10 if held else 0
+	z_index = RAISED_Z_INDEX if held else 0
 	lift_to(1.0 if held and not follows else 0.0)
 
 
