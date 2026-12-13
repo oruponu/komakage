@@ -117,8 +117,8 @@ func move_piece(state: PieceState, flips: bool = false) -> Tween:
 	return flip_tween
 
 
-func land_piece(state: PieceState) -> void:
-	await _node_for(state).play_landing()
+func land_piece(state: PieceState, is_drop: bool = false) -> void:
+	await _node_for(state).play_landing(Piece.DROP_LANDING_SCALE if is_drop else Piece.LANDING_SCALE)
 
 
 func capture_piece(state: PieceState) -> void:

@@ -82,7 +82,7 @@ func _execute_drop(state: PieceState, col: int, row: int) -> void:
 	await _board_view.drop_piece(state)
 
 	_audio_stream_player.play_place()
-	await _board_view.land_piece(state)
+	await _board_view.land_piece(state, true)
 
 
 func undo(record: MoveRecord) -> void:

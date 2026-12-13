@@ -585,7 +585,10 @@ func _check_drop_animation(main: Node2D) -> void:
 
 	await _wait_for_animation()
 	_expect("drop animation: reaches the drop square", piece.position == _cell_position(4, 4))
-	await board_view.land_piece(state)
+	board_view.land_piece(state, true)
+	piece._lift_tween.custom_step(Piece.LANDING_SEC / 2.0)
+	_expect("drop animation: shrinks to 0.93x in 0.06 s on landing", piece.scale.is_equal_approx(base_scale * Piece.DROP_LANDING_SCALE))
+	_settle(piece)
 	_expect("drop animation: restores the draw order after landing", piece.z_index == 0)
 
 
@@ -595,10 +598,15 @@ func _check_drop_strength(main: Node2D) -> void:
 	await process_frame
 	var stand: PieceStand = main.sente_piece_stand
 	var tapped: PieceState = main.game_state.get_piece(3, 0)
-	main.game_state.capture(tapped)
-	board_view.capture_piece(tapped)
+	var carried: PieceState = main.game_state.get_piece(2, 0)
+	var dropped: PieceState = main.game_state.get_piece(1, 0)
+	for captured: PieceState in [tapped, carried, dropped]:
+		main.game_state.capture(captured)
+		board_view.capture_piece(captured)
 	stand.update_layout(true)
 	var tapped_piece: Piece = board_view._node_for(tapped)
+	var carried_piece: Piece = board_view._node_for(carried)
+	var dropped_piece: Piece = board_view._node_for(dropped)
 	var base_scale := tapped_piece.scale
 
 	board_view.hold(tapped, false)
@@ -609,8 +617,23 @@ func _check_drop_strength(main: Node2D) -> void:
 	tapped_piece._lift_tween.custom_step(Piece.LIFT_SEC * (Piece.DROP_LIFT - 1.0))
 	_expect("drop animation: scales a tapped piece in hand up to 1.25x", tapped_piece.scale.is_equal_approx(base_scale * Piece.DROP_SCALE))
 	await _wait_for_animation()
-	board_view.land_piece(tapped)
+	board_view.land_piece(tapped, true)
 	_settle(tapped_piece)
+
+	board_view.hold(carried)
+	carried_piece.global_position = main.board.to_global(_cell_position(5, 4) + Vector2(20, -20))
+	main.move_executor.execute(carried, 5, 4, PromotionMode.Type.FORCE_STAY)
+	_expect("drop animation: centers a piece in hand carried over the drop square at once", carried_piece.position == _cell_position(5, 4))
+	_expect("drop animation: does not slide a piece in hand carried over the drop square", carried_piece._slide_tween == null or not carried_piece._slide_tween.is_running())
+	carried_piece._lift_tween.custom_step(Piece.LANDING_SEC / 2.0)
+	_expect("drop animation: shrinks a piece in hand carried over the drop square to 0.93x", carried_piece.scale.is_equal_approx(base_scale * Piece.DROP_LANDING_SCALE))
+	await _wait_for_animation()
+
+	main.move_executor.execute(dropped, 6, 4, PromotionMode.Type.FORCE_STAY)
+	dropped_piece._slide_tween.custom_step(GameConfig.PIECE_MOVE_TIME_SEC)
+	dropped_piece._lift_tween.custom_step(Piece.LANDING_SEC / 2.0)
+	_expect("move_executor: lands a dropped piece with the 0.93x squash", dropped_piece.scale.is_equal_approx(base_scale * Piece.DROP_LANDING_SCALE))
+	await _wait_for_animation()
 
 
 func _check_capture_after_landing(main: Node2D) -> void:
