@@ -11,11 +11,16 @@ const HIGHLIGHT_INSET = 10.0
 const EMPHASIS_ALPHA = 0.2
 const EMPHASIS_RISE_SEC = 0.3
 const EMPHASIS_FALL_SEC = 0.5
+const HANDOFF_SEC = 0.15
 
 
 @export var is_gote: bool = false
 
 var is_active: bool = false
+var highlight: float = 0.0:
+	set(value):
+		highlight = value
+		queue_redraw()
 var emphasis: float = 0.0:
 	set(value):
 		emphasis = value
@@ -27,6 +32,7 @@ var status_label: Label
 
 var _is_ai: bool = false
 var _emphasis_tween: Tween
+var _highlight_tween: Tween
 
 
 func _ready() -> void:
@@ -77,18 +83,32 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	if is_active:
-		draw_style_box(get_theme_stylebox(&"panel", &"HistoryRowCurrent"), highlight_rect())
-		if emphasis > 0.0:
-			draw_rect(highlight_rect(), Color(WaTheme.SHU, EMPHASIS_ALPHA * emphasis))
+	if highlight <= 0.0:
+		return
+	var box := get_theme_stylebox(&"panel", &"HistoryRowCurrent")
+	if highlight < 1.0 and box is StyleBoxFlat:
+		var faded := box.duplicate() as StyleBoxFlat
+		faded.bg_color.a *= highlight
+		faded.border_color.a *= highlight
+		box = faded
+	draw_style_box(box, highlight_rect())
+	if is_active and emphasis > 0.0:
+		draw_rect(highlight_rect(), Color(WaTheme.SHU, EMPHASIS_ALPHA * emphasis * highlight))
 
 
-func set_active(active: bool) -> void:
+func set_active(active: bool, animated: bool = false) -> void:
 	is_active = active
 	if not active:
 		stop_emphasis()
 	status_label.visible = active
-	queue_redraw()
+	if _highlight_tween != null:
+		_highlight_tween.kill()
+	var target := 1.0 if active else 0.0
+	if animated and not is_equal_approx(highlight, target):
+		_highlight_tween = create_tween()
+		_highlight_tween.tween_property(self, "highlight", target, HANDOFF_SEC).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	else:
+		highlight = target
 
 
 func play_emphasis() -> void:
