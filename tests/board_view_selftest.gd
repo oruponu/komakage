@@ -420,6 +420,12 @@ func _check_move_animation(main: Node2D) -> void:
 	_expect("move animation: ends the hold", not piece.is_held and not piece.follows_mouse)
 	_expect("move animation: does not reach the destination immediately", piece.position != _cell_position(2, 5))
 	_expect("move animation: draws the moving piece above other pieces", piece.z_index > 0)
+	var start := _cell_position(2, 6)
+	var target := _cell_position(2, 5)
+	piece._slide_tween.custom_step(Piece.LIFT_SEC)
+	_expect("move animation: covers less than 20% of the way when the lift reaches full height", start.distance_to(piece.position) < start.distance_to(target) * 0.2)
+	piece._slide_tween.custom_step(GameConfig.PIECE_MOVE_TIME_SEC - Piece.LIFT_SEC * 2.0)
+	_expect("move animation: still has over 10% of the way left 0.08 s before arrival", piece.position.distance_to(target) > start.distance_to(target) * 0.1)
 
 	await _wait_for_animation()
 	_expect("move animation: reaches the destination square", piece.position == _cell_position(2, 5))

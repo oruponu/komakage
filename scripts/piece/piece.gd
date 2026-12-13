@@ -126,7 +126,7 @@ func slide_to(target: Vector2, height: float) -> void:
 	lift_to(height)
 	z_index = RAISED_Z_INDEX
 	_slide_tween = create_tween()
-	_slide_tween.tween_property(self, "position", target, GameConfig.PIECE_MOVE_TIME_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_slide_tween.tween_property(self, "position", target, GameConfig.PIECE_MOVE_TIME_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	await _slide_tween.finished
 	z_index = 0
 
