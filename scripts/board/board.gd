@@ -33,6 +33,9 @@ const HOVER_FRAME_WIDTH = 2.0
 const NO_HOVER = Vector2i(-1, -1)
 const LAST_MOVE_COLOR = Color("b8322a4d")
 const LAST_MOVE_FADE_SEC = 0.2
+const ORIGIN_FADE_IN_SEC = 0.2
+const ORIGIN_HOLD_SEC = 0.5
+const ORIGIN_FADE_OUT_SEC = 0.3
 const SELECTION_WIDTH = 4.0
 const SELECTION_RIM_WIDTH = 2.0
 const CHECK_FILL_COLOR = Color("b8322a40")
@@ -47,6 +50,8 @@ var _capture_guides: Array[Vector2i] = []
 var _guide_layer: Node2D = null
 var _last_move_rect: ColorRect = null
 var _last_move_tween: Tween = null
+var _origin_rect: ColorRect = null
+var _origin_tween: Tween = null
 var _hint_arrows: Array[HintArrow] = []
 var _selection_rect: Node2D = null
 var _check_fill: ColorRect = null
@@ -255,6 +260,7 @@ func clear_selection() -> void:
 
 
 func update_last_move_highlight(col: int, row: int) -> void:
+	clear_move_origin()
 	if _last_move_rect == null:
 		_last_move_rect = ColorRect.new()
 		_last_move_rect.size = Vector2(GameConfig.GRID_SIZE, GameConfig.GRID_SIZE)
@@ -275,6 +281,7 @@ func update_last_move_highlight(col: int, row: int) -> void:
 
 
 func clear_last_move_highlight() -> void:
+	clear_move_origin()
 	if _last_move_tween != null:
 		_last_move_tween.kill()
 		_last_move_tween = null
@@ -282,6 +289,34 @@ func clear_last_move_highlight() -> void:
 	if _last_move_rect != null:
 		_last_move_rect.queue_free()
 		_last_move_rect = null
+
+
+func flash_move_origin(col: int, row: int) -> void:
+	clear_move_origin()
+	_origin_rect = ColorRect.new()
+	_origin_rect.size = Vector2(GameConfig.GRID_SIZE, GameConfig.GRID_SIZE)
+	_origin_rect.color = LAST_MOVE_COLOR
+	_origin_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_origin_rect.position = _cell_top_left(col, row)
+	_origin_rect.modulate.a = 0.0
+	add_child(_origin_rect)
+	move_child(_origin_rect, 0)
+
+	_origin_tween = create_tween()
+	_origin_tween.tween_property(_origin_rect, "modulate:a", 1.0, ORIGIN_FADE_IN_SEC)
+	_origin_tween.tween_interval(ORIGIN_HOLD_SEC)
+	_origin_tween.tween_property(_origin_rect, "modulate:a", 0.0, ORIGIN_FADE_OUT_SEC)
+	_origin_tween.tween_callback(clear_move_origin)
+
+
+func clear_move_origin() -> void:
+	if _origin_tween != null:
+		_origin_tween.kill()
+		_origin_tween = null
+
+	if _origin_rect != null:
+		_origin_rect.queue_free()
+		_origin_rect = null
 
 
 func show_check_highlight(col: int, row: int) -> void:

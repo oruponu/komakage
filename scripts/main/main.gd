@@ -197,6 +197,12 @@ func _restore_game() -> void:
 	var restored := MatchSettings.from_saved(saved)
 	if saved.is_empty() or not saved.ending.is_empty() or not _set_up_game(saved.moves, restored):
 		_reset_game(restored)
+		return
+
+	if not game_state.move_history.is_empty():
+		var last_record: MoveRecord = game_state.move_history.back()
+		if not last_record.is_drop():
+			board.flash_move_origin(last_record.from_col, last_record.from_row)
 
 
 func _set_up_game(moves: Array, new_settings: MatchSettings) -> bool:

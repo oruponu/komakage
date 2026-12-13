@@ -21,6 +21,7 @@ func _initialize() -> void:
 	await _check_piece_shadow(main)
 	await _check_promoted_text(main)
 	await _check_last_move(main)
+	await _check_move_origin_flash(main)
 	_check_guides(main)
 	_check_check_highlight(main)
 	_check_flipped_coordinates(main)
@@ -353,3 +354,30 @@ func _check_guides(main: Node2D) -> void:
 	main.input_controller.handle_tap(Vector2i(2, 6), main.game_state.get_piece(2, 6), true)
 	_expect("move guide: marks destinations with an opponent piece as captures when a piece is selected", board._capture_guides == [Vector2i(2, 5)])
 	main.input_controller.cancel_holding()
+
+
+func _check_move_origin_flash(main: Node2D) -> void:
+	var board: Board = main.board
+	board.update_last_move_highlight(2, 5)
+	board.flash_move_origin(2, 6)
+	_expect("move origin: uses the last-move color", board._origin_rect.color == Board.LAST_MOVE_COLOR)
+	_expect("move origin: draws below the pieces", board._origin_rect.get_index() == 0)
+	_expect("move origin: starts fully transparent on the origin square", board._origin_rect.modulate.a == 0.0 and board._origin_rect.position == Vector2(2 * 70, 6 * 70))
+	await create_timer(0.4).timeout
+	_expect("move origin: is fully shown after fading in", board._origin_rect.modulate.a == 1.0)
+	await create_timer(0.8).timeout
+	_expect("move origin: is gone after about 1 s", board._origin_rect == null)
+	_expect("move origin: leaves the last-move highlight in place", board._last_move_rect != null)
+
+	board.flash_move_origin(2, 6)
+	board.update_last_move_highlight(3, 5)
+	_expect("move origin: clears at once when the next move is highlighted", board._origin_rect == null)
+	board.flash_move_origin(2, 6)
+	board.clear_last_move_highlight()
+	_expect("move origin: clears at once when the last-move highlight is cleared", board._origin_rect == null)
+	board.flash_move_origin(2, 6)
+	await create_timer(0.6).timeout
+	board.flash_move_origin(3, 6)
+	await create_timer(0.5).timeout
+	_expect("move origin: is not cleared by the earlier flash finishing", board._origin_rect != null and board._origin_rect.position == Vector2(3 * 70, 6 * 70))
+	board.clear_overlays()

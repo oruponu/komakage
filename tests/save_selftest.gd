@@ -16,6 +16,8 @@ func _initialize() -> void:
 	await _check_save_settings()
 	await _check_save_and_restore()
 	await _check_restore_with_hand()
+	await _check_restore_after_drop()
+	await _check_restore_then_move()
 	await _check_restore_ended_game()
 	await _check_restore_after_undoing_resignation()
 	await _check_restore_while_mated()
@@ -153,11 +155,13 @@ func _check_save_and_restore() -> void:
 	_expect("resume: restores the played moves", restored.game_state.move_history.size() == 2)
 	_expect("resume: restores the MoveHistoryPanel entries", restored.move_history_panel.last_entry_text() == panel_text)
 	_expect("resume: shows the last-move highlight", restored.board._last_move_rect != null)
+	_expect("resume: shows the origin of the last move once", restored.board._origin_rect != null and restored.board._origin_rect.position == restored.board._cell_top_left(restored.game_state.move_history.back().from_col, restored.game_state.move_history.back().from_row))
 	_expect("resume: AI does not think on the human player's turn", not restored.is_ai_thinking)
 	_expect("resume: highlights only the sente turn card on the human player's turn", restored.sente_turn_card.is_active and not restored.gote_turn_card.is_active)
 	_expect("resume: enables the undo button", not restored.undo_button.disabled)
 
 	restored._undo_to_player_turn()
+	_expect("resume: clears the move origin at once on undo", restored.board._origin_rect == null)
 	_expect("resume: undo returns to the starting position", restored.sfen_serializer.to_sfen() == START_SFEN)
 	_expect("save: removes the undone moves from the save file after undo", _read_save().get("moves", [1]).is_empty())
 	await _finish_main(restored)
@@ -725,6 +729,7 @@ func _wait_for_move(main: Node2D) -> void:
 func _check_new_game_emphasis() -> void:
 	DirAccess.remove_absolute(SAVE_PATH)
 	var main := await _start_main()
+	_expect("new game: shows no move origin", main.board._origin_rect == null)
 	_expect("new game: emphasizes the sente turn card when starting without a save", main.sente_turn_card._emphasis_tween != null and main.sente_turn_card._emphasis_tween.is_valid())
 	var old_tween: Tween = main.sente_turn_card._emphasis_tween
 	old_tween.custom_step(0.1)
@@ -742,3 +747,40 @@ func _check_new_game_emphasis() -> void:
 	var restored := await _start_main()
 	_expect("resume: does not emphasize either turn card", is_zero_approx(restored.sente_turn_card.emphasis) and is_zero_approx(restored.gote_turn_card.emphasis) and (restored.sente_turn_card._emphasis_tween == null or not restored.sente_turn_card._emphasis_tween.is_valid()))
 	await _finish_main(restored)
+
+
+func _check_restore_after_drop() -> void:
+	_write_save({
+		"version": 1,
+		"moves": [
+			_move(2, 6, 2, 5, PieceState.Type.PAWN),
+			_move(6, 2, 6, 3, PieceState.Type.PAWN),
+			_move(1, 7, 7, 1, PieceState.Type.BISHOP, true),
+			_move(0, 2, 0, 3, PieceState.Type.PAWN),
+			_move(-1, -1, 4, 4, PieceState.Type.BISHOP),
+		],
+		"ending": {},
+	})
+	var main := await _start_main()
+	_expect("resume: restores a game ending with a drop (precondition)", main.game_state.move_history.size() == 5)
+	_expect("resume: shows no origin when the last move was a drop", main.board._origin_rect == null)
+	await _finish_main(main)
+
+
+func _check_restore_then_move() -> void:
+	_write_save({
+		"version": 1,
+		"moves": [
+			_move(2, 6, 2, 5, PieceState.Type.PAWN),
+			_move(6, 2, 6, 3, PieceState.Type.PAWN),
+		],
+		"ending": {},
+	})
+	var main := await _start_main()
+	var started := Time.get_ticks_msec()
+	_expect("resume: shows the origin of the last move (precondition)", main.board._origin_rect != null)
+	main._on_move_submitted(main.game_state.get_piece(6, 6), 6, 5, PromotionMode.Type.FORCE_STAY)
+	while (main.game_state.move_history.size() < 3 or main.is_piece_moving) and Time.get_ticks_msec() - started < 900:
+		await process_frame
+	_expect("resume: clears the move origin as soon as the next move lands, before it would fade out", main.game_state.move_history.size() == 3 and not main.is_piece_moving and Time.get_ticks_msec() - started < 900 and main.board._origin_rect == null)
+	await _finish_main(main)
