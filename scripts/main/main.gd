@@ -1,6 +1,9 @@
 extends Node2D
 
 
+const CHECKMATE_VIEW_SEC = 0.3
+
+
 @onready var board: Board = $Board
 @onready var sente_piece_stand: PieceStand = $SentePieceStand
 @onready var gote_piece_stand: PieceStand = $GotePieceStand
@@ -34,6 +37,7 @@ var background: Background
 var is_game_active: bool = false
 var is_ai_thinking: bool = false
 var is_piece_moving: bool = false
+var is_presenting_ending: bool = false
 var settings := MatchSettings.new()
 var _ending: Dictionary = {}
 var _hint_moves: Array[Dictionary] = []
@@ -167,7 +171,7 @@ func _update_button_states() -> void:
 		resign_button.disabled = true
 		return
 
-	if is_ai_thinking or is_piece_moving:
+	if is_ai_thinking or is_piece_moving or is_presenting_ending:
 		new_game_button.disabled = true
 		undo_button.disabled = true
 		hint_button.disabled = true
@@ -291,7 +295,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var mouse_button := event as InputEventMouseButton
 	if mouse_button == null or not mouse_button.pressed or mouse_button.button_index != MOUSE_BUTTON_LEFT:
 		return
-	if not is_game_active or is_ai_thinking or is_piece_moving:
+	if not is_game_active or is_ai_thinking or is_piece_moving or is_presenting_ending:
 		return
 
 	var is_touch := mouse_button.device == InputEvent.DEVICE_ID_EMULATION
@@ -354,6 +358,7 @@ func _finish_turn(record: MoveRecord) -> void:
 			await _end_game(GameEnding.Type.PERPETUAL_CHECK, false)
 			return
 		GameReferee.Outcome.CHECKMATE:
+			await _present_checkmate()
 			if _is_ai_turn():
 				await _end_game(GameEnding.Type.CHECKMATE, is_gote_turn)
 			else:
@@ -467,6 +472,16 @@ func _end_game(ending: GameEnding.Type, is_sente_win: bool) -> void:
 	await game_dialogs.show_result(game_state.move_count, ending, is_sente_win, last_move_text, settings)
 	is_game_active = false
 
+	_update_button_states()
+
+
+func _present_checkmate() -> void:
+	is_presenting_ending = true
+	_update_button_states()
+	_turn_card_of(game_state.is_gote_turn()).hide_status()
+	await board.play_checkmate_seal()
+	await get_tree().create_timer(CHECKMATE_VIEW_SEC).timeout
+	is_presenting_ending = false
 	_update_button_states()
 
 

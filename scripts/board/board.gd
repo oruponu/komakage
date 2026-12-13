@@ -283,12 +283,13 @@ func clear_check_highlight() -> void:
 
 
 func play_check_seal() -> void:
-	if _check_seal == null:
-		_check_seal = CheckSeal.new()
-		_check_seal.position = Vector2(GameConfig.BOARD_COLS, GameConfig.BOARD_ROWS) * GameConfig.GRID_SIZE / 2.0
-		_check_seal.z_index = 20
-		add_child(_check_seal)
-	_check_seal.play()
+	_seal().play()
+
+
+func play_checkmate_seal() -> void:
+	var seal := _seal()
+	seal.play(CheckSeal.CHECKMATE_CHARACTERS)
+	await seal.finished
 
 
 func dismiss_check_seal() -> void:
@@ -303,6 +304,15 @@ func cancel_check_seal() -> void:
 
 func is_check_seal_playing() -> bool:
 	return _check_seal != null and _check_seal.is_playing()
+
+
+func _seal() -> CheckSeal:
+	if _check_seal == null:
+		_check_seal = CheckSeal.new()
+		_check_seal.position = Vector2(GameConfig.BOARD_COLS, GameConfig.BOARD_ROWS) * GameConfig.GRID_SIZE / 2.0
+		_check_seal.z_index = 20
+		add_child(_check_seal)
+	return _check_seal
 
 
 func show_hint_arrows(entries: Array[Dictionary]) -> void:

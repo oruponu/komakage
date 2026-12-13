@@ -264,6 +264,7 @@ func _check_restore_while_mated() -> void:
 	_expect("resume: assigns a theme to the dialog", main.common_dialog.overlay.theme != null)
 	_expect("resume: keeps the sente turn card highlight during the checkmate prompt", main.sente_turn_card.is_active)
 	_expect("resume: highlights the checked square of the side to move even when mated", main.board._check_fill != null and main.board._check_fill.position == Vector2(350, 490))
+	_expect("resume: does not show the checkmate mark when resuming a mated position", not main.board.is_check_seal_playing())
 
 	main.common_dialog._on_no_pressed()
 	await process_frame
@@ -345,12 +346,12 @@ func _check_mate_by_move() -> void:
 	main.engine_worker.stop()
 	var state: PieceState = main.game_state.find_hand_piece(true, int(last.piece_type)) if last.is_drop else main.game_state.get_piece(int(last.from_col), int(last.from_row))
 	var mode := PromotionMode.Type.FORCE_PROMOTE if last.is_promotion else PromotionMode.Type.FORCE_STAY
-	main._on_move_submitted(state, int(last.to_col), int(last.to_row), mode)
-	var deadline := Time.get_ticks_msec() + 10000
-	while not main.common_dialog.visible and Time.get_ticks_msec() < deadline:
-		await process_frame
-	_expect("move submission: highlights the opponent's checked square when delivering checkmate", main.common_dialog.visible and main.board._check_fill != null and main.board._check_fill.position == Vector2(350, 490))
-	_expect("move submission: does not show the check mark when delivering checkmate", not main.board.is_check_seal_playing())
+	await main._on_move_submitted(state, int(last.to_col), int(last.to_row), mode)
+	_expect("move submission: highlights the opponent's checked square when delivering checkmate", main.board._check_fill != null and main.board._check_fill.position == Vector2(350, 490))
+	_expect("move submission: shows the checkmate mark before the result when delivering checkmate", main.board.is_check_seal_playing() and main.board._check_seal._characters == CheckSeal.CHECKMATE_CHARACTERS and not main.common_dialog.visible)
+	main.layout.apply(true, Vector2(540, 960))
+	await _wait_for_dialog(main)
+	_expect("move submission: shows the checkmate prompt after the mark fades even if the layout changes", main.common_dialog.visible and main.common_dialog.message_label.text.contains("詰まされました") and not main.board.is_check_seal_playing())
 	main.common_dialog._on_yes_pressed()
 	await process_frame
 	_expect("game end: records a checkmate when the mated human resigns against the AI", main._ending.get("type") == GameEnding.Type.CHECKMATE)
@@ -367,6 +368,12 @@ func _check_ai_mated() -> void:
 	main.engine_worker.stop()
 	var state: PieceState = main.game_state.get_piece(int(last.from_col), int(last.from_row))
 	await main._on_move_submitted(state, int(last.to_col), int(last.to_row), PromotionMode.Type.FORCE_STAY)
+	var saved_during_mark := _read_save()
+	_expect("save: saves the mating move without a game ending while the checkmate mark is shown", saved_during_mark.get("moves", []).size() == 30 and saved_during_mark.get("ending", {"x": 1}).is_empty())
+	_expect("move submission: disables every button while the checkmate mark is shown", main.is_presenting_ending and main.undo_button.disabled and main.hint_button.disabled and main.resign_button.disabled and main.new_game_button.disabled)
+	main._unhandled_input(_click_on(main, Vector2i(5, 7)))
+	_expect("move submission: ignores board taps while the checkmate mark is shown", main.input_controller.holding_state() == null and main.board.is_check_seal_playing())
+	_expect("move submission: hides the thinking status of the mated AI while the checkmate mark is shown", main.sente_turn_card.is_active and not main.sente_turn_card.status_label.visible)
 	await _wait_for_dialog(main)
 	_expect("game end: shows the checkmate result without a prompt when the AI is mated", main.common_dialog.message_label.text == "30手目 △４九龍で詰み\nあなたの勝ち")
 	_expect("game end: records a checkmate as a gote win when the AI is mated", main._ending.get("type") == GameEnding.Type.CHECKMATE and main._ending.get("is_sente_win") == false)
@@ -377,13 +384,21 @@ func _check_ai_mated() -> void:
 	_expect("undo: removes the checkmate from the move history and the save file", main.move_history_panel.last_entry_text() != "詰み" and _read_save().get("ending", {"x": 1}).is_empty() and main.is_game_active)
 	await _finish_main(main)
 
-	_write_game(moves + [last], {"opponent": 0, "player_is_gote": true})
+	_write_save(saved_during_mark)
 	main = await _start_main()
 	await _wait_for_dialog(main)
-	_expect("resume: ends the game as checkmate when the AI is mated", main._ending.get("type") == GameEnding.Type.CHECKMATE)
+	_expect("resume: ends the game as checkmate without the mark when the AI is mated", main._ending.get("type") == GameEnding.Type.CHECKMATE and not main.board.is_check_seal_playing())
 	main.common_dialog._on_yes_pressed()
 	await process_frame
 	await _finish_main(main)
+
+
+func _click_on(main: Node2D, coord: Vector2i) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	event.position = main.board.get_global_transform_with_canvas() * main.board.cell_to_position(coord.x, coord.y)
+	return event
 
 
 func _check_restore_level() -> void:

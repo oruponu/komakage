@@ -26,6 +26,7 @@ func _initialize() -> void:
 	_check_flipped_coordinates(main)
 	await _check_check_highlight_in_one_frame()
 	await _check_check_seal()
+	await _check_checkmate_seal()
 
 	main.queue_free()
 	for i in 10:
@@ -308,6 +309,27 @@ func _check_check_seal() -> void:
 	_expect("check mark: disappears about 0.08 s after being dismissed", not board.is_check_seal_playing() and not seal.visible)
 	board.dismiss_check_seal()
 	_expect("check mark: stays hidden when dismissed while hidden", not board.is_check_seal_playing() and not seal.visible)
+	board.queue_free()
+
+
+func _check_checkmate_seal() -> void:
+	var board := Board.new()
+	root.add_child(board)
+	var started := Time.get_ticks_msec()
+	await board.play_checkmate_seal()
+	var seal: CheckSeal = board._check_seal
+	_expect("checkmate mark: shows the checkmate characters and returns after fading out in about 0.85 s", seal._characters == CheckSeal.CHECKMATE_CHARACTERS and Time.get_ticks_msec() - started >= 800 and not seal.visible)
+	board.play_check_seal()
+	_expect("check mark: shows the check characters again after a checkmate mark", seal._characters == CheckSeal.CHECK_CHARACTERS)
+	board.cancel_check_seal()
+	var done := [false]
+	var play := func() -> void:
+		await board.play_checkmate_seal()
+		done[0] = true
+	play.call()
+	board.dismiss_check_seal()
+	await create_timer(0.15).timeout
+	_expect("checkmate mark: returns when dismissed", done[0])
 	board.queue_free()
 
 
