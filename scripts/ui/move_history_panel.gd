@@ -9,17 +9,22 @@ signal entries_changed
 const FONT_SIZE = 24
 const MOVE_COUNT_WIDTH = 50
 const ROW_SEPARATION = 8
+const FADE_SEC = 0.2
+const SCROLL_SEC = 0.2
 
 
 @onready var history_scroll: ScrollContainer = $HistoryScroll
 @onready var history_list: VBoxContainer = $HistoryScroll/HistoryList
+
+var _row_tween: Tween
+var _scroll_tween: Tween
 
 
 func add_game_start(move_count: int) -> void:
 	_append_entry_row(move_count, "開始局面", "開始局面")
 
 
-func add_ending(move_count: int, ending: GameEnding.Type, is_sente_win: bool) -> void:
+func add_ending(move_count: int, ending: GameEnding.Type, is_sente_win: bool, animated: bool = false) -> void:
 	var winner_marker := "▲" if is_sente_win else "△"
 	var loser_marker := "△" if is_sente_win else "▲"
 	var ending_text: String
@@ -32,12 +37,12 @@ func add_ending(move_count: int, ending: GameEnding.Type, is_sente_win: bool) ->
 			ending_text = "%s反則勝ち" % winner_marker
 		GameEnding.Type.CHECKMATE:
 			ending_text = "詰み"
-	_append_entry_row(move_count, ending_text, ending_text)
+	_append_entry_row(move_count, ending_text, ending_text, animated)
 
 
-func add_move(move_count: int, record: MoveRecord, prev_record: MoveRecord) -> void:
+func add_move(move_count: int, record: MoveRecord, prev_record: MoveRecord, animated: bool = false) -> void:
 	var move_text := format_move_notation(record, prev_record)
-	_append_entry_row(move_count, move_text, "%d %s" % [move_count, move_text])
+	_append_entry_row(move_count, move_text, "%d %s" % [move_count, move_text], animated)
 
 
 func remove_last_move() -> void:
@@ -64,12 +69,21 @@ func last_entry_text() -> String:
 	return history_list.get_child(count - 1).get_meta("summary")
 
 
-func scroll_to_latest() -> void:
+func scroll_to_latest(animated: bool = false) -> void:
 	await get_tree().process_frame
-	history_scroll.scroll_vertical = history_scroll.get_v_scroll_bar().max_value
+	if _scroll_tween != null:
+		_scroll_tween.kill()
+	var bar := history_scroll.get_v_scroll_bar()
+	var target := maxf(bar.max_value - bar.page, 0.0)
+	if animated:
+		_scroll_tween = create_tween()
+		_scroll_tween.tween_property(history_scroll, "scroll_vertical", int(target), SCROLL_SEC)
+	else:
+		history_scroll.scroll_vertical = int(target)
 
 
-func _append_entry_row(move_count: int, move_text: String, summary: String) -> void:
+func _append_entry_row(move_count: int, move_text: String, summary: String, animated: bool = false) -> void:
+	animated = animated and is_visible_in_tree()
 	var move_count_label := Label.new()
 	move_count_label.theme_type_variation = &"SubLabel"
 	move_count_label.text = str(move_count)
@@ -92,9 +106,14 @@ func _append_entry_row(move_count: int, move_text: String, summary: String) -> v
 	row.set_meta("summary", summary)
 
 	history_list.add_child(row)
+	if animated:
+		row.modulate.a = 0.0
+		_row_tween = row.create_tween()
+		_row_tween.tween_property(row, "modulate:a", 1.0, FADE_SEC)
+		row.set_meta("fade_tween", _row_tween)
 	_mark_current()
 	entries_changed.emit()
-	scroll_to_latest()
+	scroll_to_latest(animated)
 
 
 func _mark_current() -> void:
