@@ -27,6 +27,7 @@ func _initialize() -> void:
 	_check_invalid_count()
 	_check_arrow_lifecycle()
 	await _check_arrow_source()
+	await _check_arrow_reuse()
 	await _check_filter()
 	await _check_promotion_decision()
 	await _check_move_submission_stops_analysis()
@@ -95,6 +96,73 @@ func _move(win_rate: float) -> Dictionary:
 		"piece_type": 7, "is_promotion": false, "is_drop": false,
 		"score": 0, "win_rate": win_rate,
 	}
+
+
+func _check_arrow_reuse() -> void:
+	var board := Board.new()
+	root.add_child(board)
+	var a := {"from": Vector2(35, 35), "to": Vector2(35, 315), "rank": 1, "key": ["a"]}
+	var b := {"from": Vector2(105, 35), "to": Vector2(105, 315), "rank": 2, "key": ["b"]}
+	board.show_hint_arrows(_entries([a, b]))
+	var arrow_a: HintArrow = board._hint_arrows.filter(func(x: HintArrow) -> bool: return x.key == ["a"])[0]
+	var arrow_b: HintArrow = board._hint_arrows.filter(func(x: HintArrow) -> bool: return x.key == ["b"])[0]
+	await create_timer(0.3).timeout
+	var draws := [0]
+	arrow_a.draw.connect(func() -> void: draws[0] += 1)
+
+	board.show_hint_arrows(_entries([a, b]))
+	await _frames(2)
+	_expect("hint arrow: reuses the arrow of the same key", board._hint_arrows.has(arrow_a) and board._hint_arrows.has(arrow_b) and board._hint_arrows.size() == 2)
+	_expect("hint arrow: does not redraw a reused arrow whose values stay the same", draws[0] == 0)
+
+	var a2 := a.duplicate()
+	a2.rank = 2
+	var b2 := b.duplicate()
+	b2.rank = 1
+	board.show_hint_arrows(_entries([a2, b2]))
+	await _frames(2)
+	_expect("hint arrow: switches the rank of a reused arrow", arrow_a.rank == 2 and arrow_b.rank == 1 and draws[0] > 0)
+	_expect("hint arrow: reorders reused arrows to draw rank 1 on top", arrow_b.get_index() > arrow_a.get_index())
+
+	var a3 := a2.duplicate()
+	a3.to = Vector2(35, 245)
+	var before: int = draws[0]
+	board.show_hint_arrows(_entries([a3]))
+	await _frames(2)
+	_expect("hint arrow: moves the destination of a reused arrow", arrow_a._to == Vector2(35, 245) and draws[0] > before)
+	_expect("hint arrow: removes the arrow of a key no longer shown", board._hint_arrows.size() == 1 and board._hint_arrows[0] == arrow_a and not is_instance_valid(arrow_b))
+
+	var marker := Node2D.new()
+	marker.position = Vector2(35, 35)
+	board.add_child(marker)
+	var a4 := a3.duplicate()
+	a4.source = func() -> Vector2: return marker.position
+	board.show_hint_arrows(_entries([a4]))
+	marker.position = Vector2(105, 105)
+	await _frames(2)
+	_expect("hint arrow: starts following a new source of a reused arrow", arrow_a.is_processing() and arrow_a._from == Vector2(105, 105))
+	marker.position = Vector2(35, 35)
+	await _frames(2)
+	board.show_hint_arrows(_entries([a3]))
+	_expect("hint arrow: stops following when a reused arrow loses its source", not arrow_a.is_processing())
+
+	board.show_hint_arrows(_entries([a3, a3]))
+	_expect("hint arrow: gives each duplicated key its own arrow", board._hint_arrows.size() == 2 and board._hint_arrows.has(arrow_a))
+
+	var plain := {"from": Vector2(35, 35), "to": Vector2(35, 245), "rank": 1}
+	board.show_hint_arrows(_entries([plain]))
+	var first: HintArrow = board._hint_arrows[0]
+	board.show_hint_arrows(_entries([plain]))
+	_expect("hint arrow: does not reuse arrows without a key", board._hint_arrows[0] != first)
+
+	board.queue_free()
+	await process_frame
+
+
+func _entries(list: Array) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	result.assign(list)
+	return result
 
 
 func _check_filter() -> void:
@@ -416,6 +484,16 @@ func _check_arrows_follow_analysis() -> void:
 	main._show_hint_arrows()
 	_expect("hint arrow: starts from the current piece position when redrawn", main.board._hint_arrows.size() == 2 and main.board._hint_arrows.all(func(a: HintArrow) -> bool: return a._from == a.source.call()))
 	main.input_controller.cancel_holding()
+
+	var promote := _move(0.60)
+	promote.is_promotion = true
+	_expect("hint key: tells a promotion from a non-promotion on the same squares", main._hint_key(_move(0.60)) != main._hint_key(promote))
+	main._hint_moves.assign([_move(0.60)])
+	main._show_hint_arrows()
+	var kept: HintArrow = main.board._hint_arrows[0]
+	main._hint_moves.assign([_move(0.60)])
+	main._show_hint_arrows()
+	_expect("hint arrow refresh: keeps the arrow of the same move when redrawn", main.board._hint_arrows[0] == kept)
 
 	main.queue_free()
 	await process_frame

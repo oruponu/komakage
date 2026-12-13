@@ -15,6 +15,7 @@ const HEAD_HALF_WIDTH_RATIO = 1.6
 
 
 var rank: int = 1
+var key: Variant = null
 var source := Callable()
 var _from := Vector2.ZERO
 var _to := Vector2.ZERO
@@ -36,12 +37,15 @@ func _process(_delta: float) -> void:
 
 
 func setup(from: Vector2, to: Vector2, arrow_rank: int, from_source: Callable = Callable()) -> void:
+	var new_rank := clampi(arrow_rank, 1, WIDTHS.size())
+	var is_changed := from != _from or to != _to or new_rank != rank
 	_from = from
 	_to = to
-	rank = clampi(arrow_rank, 1, WIDTHS.size())
+	rank = new_rank
 	source = from_source
 	set_process(source.is_valid())
-	queue_redraw()
+	if is_changed:
+		queue_redraw()
 
 
 static func has_room(from: Vector2, to: Vector2, width: float) -> bool:

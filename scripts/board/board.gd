@@ -373,20 +373,42 @@ func _seal() -> CheckSeal:
 
 
 func show_hint_arrows(entries: Array[Dictionary]) -> void:
-	clear_hint_arrows()
+	var unused := _hint_arrows.duplicate()
+	_hint_arrows.clear()
 
 	var ordered := entries.duplicate()
 	ordered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank > b.rank)
 	for entry in ordered:
-		var arrow := HintArrow.new()
-		arrow.z_index = 6
-		add_child(arrow)
+		var key: Variant = entry.get("key")
+		var arrow := _take_hint_arrow(unused, key)
+		if arrow == null:
+			arrow = HintArrow.new()
+			arrow.z_index = 6
+			arrow.key = key
+			add_child(arrow)
 		arrow.setup(entry.from, entry.to, entry.rank, entry.get("source", Callable()))
+		move_child(arrow, -1)
 		_hint_arrows.append(arrow)
+
+	_free_hint_arrows(unused)
+
+
+func _take_hint_arrow(arrows: Array[HintArrow], key: Variant) -> HintArrow:
+	if key == null:
+		return null
+
+	for i in arrows.size():
+		if arrows[i].key == key:
+			return arrows.pop_at(i)
+	return null
 
 
 func clear_hint_arrows() -> void:
-	for arrow in _hint_arrows:
+	_free_hint_arrows(_hint_arrows)
+	_hint_arrows.clear()
+
+
+func _free_hint_arrows(arrows: Array[HintArrow]) -> void:
+	for arrow in arrows:
 		arrow.set_process(false)
 		arrow.queue_free()
-	_hint_arrows.clear()

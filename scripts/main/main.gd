@@ -606,9 +606,14 @@ func _show_hint_arrows() -> void:
 			"to": board.cell_to_position(move.to_col, move.to_row),
 			"rank": i + 1,
 			"source": source,
+			"key": _hint_key(move),
 		})
 
 	board.show_hint_arrows(entries)
+
+
+func _hint_key(move: Dictionary) -> Array:
+	return [move.is_drop, move.from_col, move.from_row, move.to_col, move.to_row, move.piece_type, move.is_promotion]
 
 
 func _hint_source(move: Dictionary) -> Callable:
