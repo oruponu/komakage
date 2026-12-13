@@ -126,6 +126,7 @@ func update_layout(immediate: bool = false) -> void:
 
 		var representative: Piece = pieces[0]
 		representative.visible = true
+		var in_transit := 0
 
 		if immediate:
 			representative.position = target_pos
@@ -140,6 +141,8 @@ func update_layout(immediate: bool = false) -> void:
 		else:
 			var distance := representative.position.distance_to(target_pos)
 			var is_capturing := distance > GameConfig.GRID_SIZE
+			if is_capturing and representative.is_in_flight:
+				in_transit = 1
 
 			var tween := create_tween()
 			_layout_tweens.append(tween)
@@ -162,9 +165,10 @@ func update_layout(immediate: bool = false) -> void:
 					pieces[i].visible = false
 					pieces[i].position = target_pos
 
-		if pieces.size() > 1:
+		var count := pieces.size() - in_transit
+		if count > 1:
 			var label := _get_label(piece_type)
-			label.text = str(pieces.size())
+			label.text = str(count)
 			label.visible = true
 
 			if is_far_side():

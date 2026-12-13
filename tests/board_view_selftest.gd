@@ -36,6 +36,7 @@ func _initialize() -> void:
 	await _check_drop_strength(main)
 	await _check_input_blocked_while_moving(main)
 	await _check_capture_flight(main)
+	await _check_count_on_arrival(main)
 
 	main.queue_free()
 	for i in 10:
@@ -749,6 +750,56 @@ func _check_capture_flight(main: Node2D) -> void:
 	board_view.capture_piece(turning)
 	stand.update_layout(true)
 	_expect("update_layout: immediate relayout stops a piece in flight to the stand", not turning_piece.is_in_flight and turning_piece.scale.is_equal_approx(base_scale) and turning_piece.rotation_degrees == 0.0)
+
+
+func _check_count_on_arrival(main: Node2D) -> void:
+	var board_view = main.board_view
+	main._reset_game(MatchSettings.new())
+	await process_frame
+	var stand: PieceStand = main.sente_piece_stand
+	var first: PieceState = main.game_state.get_piece(0, 2)
+	main.game_state.capture(first)
+	board_view.capture_piece(first)
+	_expect("piece stand: shows no count while the first piece of a type is in flight", not stand._labels.has(PieceState.Type.PAWN) or not stand._labels[PieceState.Type.PAWN].visible)
+	await _wait_for_animation()
+
+	var second: PieceState = main.game_state.get_piece(1, 2)
+	main.game_state.capture(second)
+	board_view.capture_piece(second)
+	_expect("piece stand: keeps the count hidden while a second piece of the type is in flight", not stand._labels.has(PieceState.Type.PAWN) or not stand._labels[PieceState.Type.PAWN].visible)
+	stand._layout_tweens[0].custom_step(1.0)
+	_expect("piece stand: shows a count of 2 when the second piece reaches the stand", stand._labels[PieceState.Type.PAWN].visible and stand._labels[PieceState.Type.PAWN].text == "2")
+
+	var third: PieceState = main.game_state.get_piece(2, 2)
+	main.game_state.capture(third)
+	board_view.capture_piece(third)
+	_expect("piece stand: keeps showing 2 while a third piece of the type is in flight", stand._labels[PieceState.Type.PAWN].text == "2")
+	var fourth: PieceState = main.game_state.get_piece(3, 2)
+	main.game_state.capture(fourth)
+	board_view.capture_piece(fourth)
+	_expect("piece stand: counts the earlier piece stopped mid-flight but not the one still in flight", stand._labels[PieceState.Type.PAWN].text == "3")
+	await _wait_for_animation()
+	_expect("piece stand: shows a count of 4 once every captured piece has arrived", stand._labels[PieceState.Type.PAWN].text == "4")
+
+	var fifth: PieceState = main.game_state.get_piece(4, 2)
+	main.game_state.capture(fifth)
+	board_view.capture_piece(fifth)
+	stand.update_layout(true)
+	_expect("piece stand: shows the full count at once on an immediate relayout mid-flight", stand._labels[PieceState.Type.PAWN].text == "5")
+
+	main._reset_game(MatchSettings.new())
+	await process_frame
+	for coord: Vector2i in [Vector2i(0, 2), Vector2i(2, 0), Vector2i(6, 0)]:
+		var captured: PieceState = main.game_state.get_piece(coord.x, coord.y)
+		main.game_state.capture(captured)
+		board_view.capture_piece(captured)
+	await _wait_for_animation()
+	stand.set_horizontal(true)
+	var leaving: Piece = board_view._node_for(main.game_state.find_hand_piece(false, PieceState.Type.PAWN))
+	leaving.reparent(main.board)
+	stand.update_layout()
+	_expect("piece stand: keeps the count of another type sliding to its new slot on a horizontal stand", stand._labels[PieceState.Type.SILVER].visible and stand._labels[PieceState.Type.SILVER].text == "2")
+	stand.set_horizontal(false)
 
 
 func _check_carried_piece_lands_at_once(main: Node2D) -> void:
