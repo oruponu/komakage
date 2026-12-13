@@ -434,6 +434,7 @@ func _check_search_progress_bar() -> void:
 
 	var hints_before: Array[Dictionary] = main._hint_moves.duplicate()
 	worker.search_progressed.emit([_move(0.75)])
+	main.win_rate_bar._tween.custom_step(1.0)
 	_expect("AI progress: moves the win-rate bar by the side-to-move win rate", main.win_rate_bar.sente_value_label.text == "75")
 	_expect("AI progress: leaves the hint candidates unchanged", main._hint_moves == hints_before)
 
@@ -442,6 +443,7 @@ func _check_search_progress_bar() -> void:
 
 	main.game_state.move_count = 1
 	worker.search_progressed.emit([_move(0.75)])
+	main.win_rate_bar._tween.custom_step(1.0)
 	_expect("AI progress: shows the sente win rate when gote is to move", main.win_rate_bar.sente_value_label.text == "25")
 	main.game_state.move_count = 0
 
