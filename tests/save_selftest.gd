@@ -325,11 +325,13 @@ func _check_check_marks() -> void:
 	await main._on_move_submitted(main.game_state.get_piece(1, 7), 6, 2, PromotionMode.Type.FORCE_PROMOTE)
 	main.engine_worker.stop()
 	main._on_search_completed(_move(7, 0, 6, 2, PieceState.Type.KNIGHT))
+	_expect("AI move: hides the thinking status when the piece starts moving", main.gote_turn_card.is_active and not main.gote_turn_card.status_label.visible)
 	await create_timer(0.15).timeout
 	_expect("AI move: clears the check mark when the piece starts moving", not main.board.is_check_seal_playing())
 	var deadline := Time.get_ticks_msec() + 10000
 	while main.is_ai_thinking and Time.get_ticks_msec() < deadline:
 		await process_frame
+	_expect("AI move: shows the your-turn status on the sente turn card after the move", main.sente_turn_card.status_label.visible and main.sente_turn_card.status_label.text == "あなたの番" and not main.gote_turn_card.is_active)
 	await _finish_main(main)
 
 

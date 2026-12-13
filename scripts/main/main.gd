@@ -440,6 +440,7 @@ func _on_search_completed(move: Dictionary) -> void:
 		return
 
 	board.dismiss_check_seal()
+	_turn_card_of(game_state.is_gote_turn()).hide_status()
 	var mode: PromotionMode.Type = PromotionMode.Type.FORCE_PROMOTE if move.is_promotion else PromotionMode.Type.FORCE_STAY
 	var record: MoveRecord = await move_executor.execute(state, move.to_col, move.to_row, mode)
 
@@ -579,6 +580,10 @@ func _update_turn_display() -> void:
 	var is_gote_turn := game_state.is_gote_turn()
 	sente_turn_card.set_active(is_game_active and not is_gote_turn)
 	gote_turn_card.set_active(is_game_active and is_gote_turn)
+
+
+func _turn_card_of(is_gote: bool) -> TurnCard:
+	return gote_turn_card if is_gote else sente_turn_card
 
 
 func _is_ai_turn() -> bool:

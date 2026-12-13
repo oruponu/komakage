@@ -79,6 +79,10 @@ func set_active(active: bool) -> void:
 	queue_redraw()
 
 
+func hide_status() -> void:
+	status_label.visible = false
+
+
 func set_player(display_name: String, is_ai: bool) -> void:
 	_is_ai = is_ai
 	name_label.text = display_name
