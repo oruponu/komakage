@@ -248,7 +248,7 @@ func _check_promotion_decision() -> void:
 	var answer := func() -> void: main.common_dialog._on_yes_pressed()
 	answer.call_deferred()
 
-	var should_promote: bool = await main._decide_promotion()
+	var should_promote: bool = await main._decide_promotion(main.game_state.get_piece(1, 7))
 	_expect("promotion prompt: returns true when promotion is chosen", should_promote)
 
 	main.queue_free()

@@ -389,8 +389,8 @@ func _is_checkmated() -> bool:
 	return position["in_check"] and not position["has_legal_move"]
 
 
-func _decide_promotion() -> bool:
-	return await game_dialogs.request_promotion()
+func _decide_promotion(state: PieceState) -> bool:
+	return await game_dialogs.request_promotion(state)
 
 
 func _play_ai_turn() -> void:

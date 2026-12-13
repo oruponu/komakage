@@ -72,7 +72,7 @@ func _execute_move(state: PieceState, col: int, row: int, move_record: MoveRecor
 	if flip_tween != null and flip_tween.is_running():
 		await flip_tween.finished
 
-	if mode == PromotionMode.Type.ASK_USER and await _promotion_decider.call():
+	if mode == PromotionMode.Type.ASK_USER and await _promotion_decider.call(state):
 		_promote(state, move_record)
 		await _board_view.flip_piece(state)
 

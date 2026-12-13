@@ -111,7 +111,13 @@ func _check_dialog() -> void:
 	await process_frame
 	_expect("dialog: hides the button headers in a dialog without them", not dialog.yes_header_slot.is_visible_in_tree() and dialog.yes_header_slot.get_child_count() == 0 and dialog.no_header_slot.get_child_count() == 0)
 	dialog._on_no_pressed()
-	dialogs.request_promotion()
+	dialogs.request_promotion(PieceState.new(PieceState.Type.BISHOP, true, 7, 1))
+	await process_frame
+	var stay_preview: PiecePreview = dialog.no_header_slot.get_child(0)
+	var promote_preview: PiecePreview = dialog.yes_header_slot.get_child(0)
+	_expect("promotion dialog: shows the unpromoted piece in black above the No button", stay_preview.piece.label.text == "角" and stay_preview.piece.label.modulate == Color.BLACK)
+	_expect("promotion dialog: shows the promoted piece in vermilion above the Yes button", promote_preview.piece.label.text == "馬" and promote_preview.piece.label.modulate == Piece.PROMOTED_TEXT_COLOR)
+	_expect("promotion dialog: shows a gote piece upright", is_zero_approx(stay_preview.piece.rotation) and is_zero_approx(promote_preview.piece.rotation))
 	_expect("dialog: reverts the Yes button to DialogButton when next asking whether to promote", dialog.yes_button.theme_type_variation == &"DialogButton")
 	_expect("dialog: uses DialogButton for the No button too when asking whether to promote", dialog.no_button.theme_type_variation == &"DialogButton")
 	dialog._on_yes_pressed()

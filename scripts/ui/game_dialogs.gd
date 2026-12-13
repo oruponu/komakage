@@ -53,8 +53,10 @@ func request_checkmate(is_gote_mated: bool) -> bool:
 	return await _common_dialog.ask_user(message, "投了する", "待った", true)
 
 
-func request_promotion() -> bool:
-	return await _common_dialog.ask_user("成りますか？", "成る", "成らない")
+func request_promotion(state: PieceState) -> bool:
+	var promoted := PiecePreview.new(state.piece_type, true)
+	var unpromoted := PiecePreview.new(state.piece_type, false)
+	return await _common_dialog.ask_user_with_button_headers("成りますか？", "成る", "成らない", promoted, unpromoted)
 
 
 func show_result(move_count: int, ending: GameEnding.Type, is_sente_win: bool, last_move_text: String, settings: MatchSettings) -> void:
