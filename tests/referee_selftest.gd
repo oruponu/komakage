@@ -70,14 +70,14 @@ func _is_in_progress(outcome: GameReferee.Outcome) -> bool:
 
 func _test_continue_and_check() -> void:
 	_setup_rook_and_kings()
-	_check("続行: 王手でない手は CONTINUE", _play(0, 4, 0, 5) == GameReferee.Outcome.CONTINUE)
-	_check("続行: 手数が1つ進む", _game_state.move_count == 1)
-	_check("続行: 棋譜に指した手が追加される",
+	_check("continue: a non-checking move returns CONTINUE", _play(0, 4, 0, 5) == GameReferee.Outcome.CONTINUE)
+	_check("continue: advances the move count by one", _game_state.move_count == 1)
+	_check("continue: appends the move to the move history",
 			_game_state.move_history.size() == 1 and _game_state.move_history[0] == _last_record)
 
 	_play(4, 0, 3, 0)
-	_check("王手: 飛車で王手をかけると CHECK", _play(0, 5, 3, 5) == GameReferee.Outcome.CHECK)
-	_check("王手: 手数と棋譜が3手分になる", _game_state.move_count == 3 and _game_state.move_history.size() == 3)
+	_check("check: a rook check returns CHECK", _play(0, 5, 3, 5) == GameReferee.Outcome.CHECK)
+	_check("check: move count and move history reach 3 moves", _game_state.move_count == 3 and _game_state.move_history.size() == 3)
 
 
 func _test_checkmate() -> void:
@@ -87,8 +87,8 @@ func _test_checkmate() -> void:
 		PieceState.new(PieceState.Type.GOLD, false, 4, 2),
 		PieceState.new(PieceState.Type.GOLD, false, 3, 2),
 	], 0)
-	_check("詰み: 頭金で CHECKMATE", _play(4, 2, 4, 1) == GameReferee.Outcome.CHECKMATE)
-	_check("詰み: 詰まされたのは手番側 (後手)", _game_state.is_gote_turn())
+	_check("checkmate: head-gold mate returns CHECKMATE", _play(4, 2, 4, 1) == GameReferee.Outcome.CHECKMATE)
+	_check("checkmate: the mated side is the side to move (gote)", _game_state.is_gote_turn())
 
 
 func _test_stalemate() -> void:
@@ -98,7 +98,7 @@ func _test_stalemate() -> void:
 		PieceState.new(PieceState.Type.GOLD, false, 6, 1),
 		PieceState.new(PieceState.Type.GOLD, false, 7, 3),
 	], 0)
-	_check("ステイルメイト: 王手がなく合法手もない局面は CONTINUE", _play(7, 3, 7, 2) == GameReferee.Outcome.CONTINUE)
+	_check("stalemate: a position with no check and no legal moves returns CONTINUE", _play(7, 3, 7, 2) == GameReferee.Outcome.CONTINUE)
 
 
 func _test_sennichite() -> void:
@@ -108,14 +108,14 @@ func _test_sennichite() -> void:
 	for i in 3:
 		outcomes.append_array(_play_all(cycle))
 
-	_check("千日手: 11手目までは CONTINUE",
+	_check("sennichite: moves 1 to 11 return CONTINUE",
 			outcomes.slice(0, 11).all(func(outcome): return outcome == GameReferee.Outcome.CONTINUE))
-	_check("千日手: 4回目の同一局面 (12手目) で SENNICHITE", outcomes[11] == GameReferee.Outcome.SENNICHITE)
+	_check("sennichite: the fourth repetition (move 12) returns SENNICHITE", outcomes[11] == GameReferee.Outcome.SENNICHITE)
 
 	var record := _referee.rollback()
 	_game_state.move_piece(record.state, record.from_col, record.from_row)
-	_check("千日手: 待ったで戻して同じ手を指し直すと再び SENNICHITE", _play(3, 0, 4, 0) == GameReferee.Outcome.SENNICHITE)
-	_check("千日手: 指し直しても手数は12手のまま", _game_state.move_count == 12)
+	_check("sennichite: replaying the same move after rollback returns SENNICHITE again", _play(3, 0, 4, 0) == GameReferee.Outcome.SENNICHITE)
+	_check("sennichite: the move count stays at 12 after replaying", _game_state.move_count == 12)
 
 
 func _test_perpetual_check_by_sente() -> void:
@@ -129,8 +129,8 @@ func _test_perpetual_check_by_sente() -> void:
 	for i in 3:
 		outcomes.append_array(_play_all(cycle))
 
-	_check("連続王手 (先手が王手をかけ続ける): 12手目までは対局が続く", outcomes.slice(0, 12).all(_is_in_progress))
-	_check("連続王手 (先手が王手をかけ続ける): 13手目で後手の勝ち",
+	_check("perpetual check by sente: the game continues through move 12", outcomes.slice(0, 12).all(_is_in_progress))
+	_check("perpetual check by sente: move 13 returns GOTE_WINS_BY_PERPETUAL_CHECK",
 			outcomes[12] == GameReferee.Outcome.GOTE_WINS_BY_PERPETUAL_CHECK)
 
 
@@ -145,8 +145,8 @@ func _test_perpetual_check_by_gote() -> void:
 	for i in 3:
 		outcomes.append_array(_play_all(cycle))
 
-	_check("連続王手 (後手が王手をかけ続ける): 12手目までは対局が続く", outcomes.slice(0, 12).all(_is_in_progress))
-	_check("連続王手 (後手が王手をかけ続ける): 13手目で先手の勝ち",
+	_check("perpetual check by gote: the game continues through move 12", outcomes.slice(0, 12).all(_is_in_progress))
+	_check("perpetual check by gote: move 13 returns SENTE_WINS_BY_PERPETUAL_CHECK",
 			outcomes[12] == GameReferee.Outcome.SENTE_WINS_BY_PERPETUAL_CHECK)
 
 
@@ -161,13 +161,13 @@ func _test_rollback() -> void:
 	var checked_record := _last_record
 
 	var record := _referee.rollback()
-	_check("待った: 直前に commit した MoveRecord が返る", record == checked_record)
-	_check("待った: 手数が戻る", _game_state.move_count == 2)
-	_check("待った: 棋譜が戻る",
+	_check("rollback: returns the last committed MoveRecord", record == checked_record)
+	_check("rollback: restores the move count", _game_state.move_count == 2)
+	_check("rollback: removes the move from the move history",
 			_game_state.move_history.size() == 2 and not _game_state.move_history.has(checked_record))
-	_check("待った: 千日手の履歴が戻る",
+	_check("rollback: restores the repetition history",
 			_referee.repetition_tracker.history_hashes() == hashes_before
 			and _referee.repetition_tracker.history_in_checks() == in_checks_before)
 
 	_game_state.move_piece(record.state, record.from_col, record.from_row)
-	_check("待った: 同じ手を指し直すと同じ結果 (CHECK)", _play(0, 5, 3, 5) == GameReferee.Outcome.CHECK)
+	_check("rollback: replaying the same move returns the same CHECK", _play(0, 5, 3, 5) == GameReferee.Outcome.CHECK)

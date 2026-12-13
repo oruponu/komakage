@@ -39,22 +39,22 @@ func _check_last_entry(main: Node2D) -> void:
 	var panel: MoveHistoryPanel = main.move_history_panel
 	var label: Label = main.last_move_label
 
-	_expect("最終行: 開始局面の行を返す", panel.last_entry_text() == "開始局面")
-	_expect("ラベル: 開始局面を表示する", label.text == "開始局面")
+	_expect("last_entry_text: returns the starting position row", panel.last_entry_text() == "開始局面")
+	_expect("last_move_label: shows the starting position", label.text == "開始局面")
 
 	panel.add_move(1, _make_record(main), null)
-	_expect("最終行: 指し手の行は手数を付けて返す", panel.last_entry_text() == "1 ▲７六歩")
-	_expect("ラベル: 指し手を表示する", label.text == "1 ▲７六歩")
+	_expect("last_entry_text: prefixes a move row with its move count", panel.last_entry_text() == "1 ▲７六歩")
+	_expect("last_move_label: shows the move", label.text == "1 ▲７六歩")
 
 	panel.add_ending(2, GameEnding.Type.RESIGNATION, true)
-	_expect("最終行: 終局の行は手数を付けずに返す", panel.last_entry_text() == "△投了")
+	_expect("last_entry_text: omits the move count for a game-end row", panel.last_entry_text() == "△投了")
 
 	panel.remove_last_move()
-	_expect("ラベル: 最終行を削除すると前の行に戻る", label.text == "1 ▲７六歩")
+	_expect("last_move_label: reverts to the previous row when the last row is removed", label.text == "1 ▲７六歩")
 
 	panel.clear()
-	_expect("最終行: clear の直後は空", panel.last_entry_text() == "")
-	_expect("ラベル: clear の直後は空", label.text == "")
+	_expect("last_entry_text: returns an empty string right after clear", panel.last_entry_text() == "")
+	_expect("last_move_label: is empty right after clear", label.text == "")
 
 	panel.add_game_start(0)
 
@@ -64,22 +64,22 @@ func _check_rows(main: Node2D) -> void:
 	panel.add_move(1, _make_record(main), null)
 	panel.add_move(2, _make_record(main), null)
 	var rows := panel.history_list.get_children()
-	_expect("棋譜: 最終行を今の手にする", rows[-1].theme_type_variation == &"HistoryRowCurrent")
-	_expect("棋譜: 最終行より前の行は今の手にしない", rows[0].theme_type_variation == &"HistoryRow" and rows[-2].theme_type_variation == &"HistoryRow")
-	_expect("棋譜: 行は入力を受けずにスクロールに渡す", rows[-1].mouse_filter == Control.MOUSE_FILTER_IGNORE)
-	_expect("棋譜: 手数を補助の文字で表示する", rows[-1].find_children("*", "Label", true, false)[0].theme_type_variation == &"SubLabel")
+	_expect("move history: marks the last row as the current move", rows[-1].theme_type_variation == &"HistoryRowCurrent")
+	_expect("move history: does not mark rows before the last row as the current move", rows[0].theme_type_variation == &"HistoryRow" and rows[-2].theme_type_variation == &"HistoryRow")
+	_expect("move history: makes rows ignore input and pass it to the scroll container", rows[-1].mouse_filter == Control.MOUSE_FILTER_IGNORE)
+	_expect("move history: draws the move count in the SubLabel style", rows[-1].find_children("*", "Label", true, false)[0].theme_type_variation == &"SubLabel")
 	await process_frame
-	_expect("棋譜: 行を罫の内側の幅いっぱいに広げる", is_equal_approx(rows[-1].size.x, panel.history_scroll.size.x))
+	_expect("move history: stretches rows to the full width of the scroll container", is_equal_approx(rows[-1].size.x, panel.history_scroll.size.x))
 	panel.remove_last_move()
-	_expect("棋譜: 最終行を削除すると前の行が今の手になる", panel.history_list.get_children()[-1].theme_type_variation == &"HistoryRowCurrent")
-	_expect("棋譜: テーマを割り当てる", panel.theme != null)
+	_expect("move history: marks the previous row as the current move when the last row is removed", panel.history_list.get_children()[-1].theme_type_variation == &"HistoryRowCurrent")
+	_expect("move history: assigns a theme", panel.theme != null)
 	panel.remove_last_move()
 
 	panel.add_move(123, _make_record(main), null)
 	var longest: Control = panel.history_list.get_children()[-1]
 	longest.get_child(0).get_child(1).text = "▲同　成銀"
 	var scroll_bar_width := panel.history_scroll.get_v_scroll_bar().get_combined_minimum_size().x
-	_expect("棋譜: 最も長い行も縦のスクロールバーを除いた幅に収まる", longest.get_combined_minimum_size().x <= panel.history_scroll.size.x - scroll_bar_width)
+	_expect("move history: fits the longest row within the width minus the vertical scroll bar", longest.get_combined_minimum_size().x <= panel.history_scroll.size.x - scroll_bar_width)
 	panel.remove_last_move()
 
 
@@ -95,4 +95,4 @@ func _check_scroll(main: Node2D) -> void:
 	panel.scroll_to_latest()
 	await process_frame
 	await process_frame
-	_expect("スクロール: 隠している間に行が増えても表示すると最下部までスクロールする", bar.max_value > bar.page and bar.value >= bar.max_value - bar.page - 1.0)
+	_expect("scroll_to_latest: scrolls to the bottom when shown after rows were added while hidden", bar.max_value > bar.page and bar.value >= bar.max_value - bar.page - 1.0)
