@@ -136,10 +136,10 @@ func drop_piece(state: PieceState) -> void:
 	if source_stand is PieceStand:
 		source_stand.update_layout()
 
-	await _slide_to_cell(piece, state)
+	await _slide_to_cell(piece, state, Piece.DROP_LIFT)
 
 
-func _slide_to_cell(piece: Piece, state: PieceState) -> void:
+func _slide_to_cell(piece: Piece, state: PieceState, height: float = 1.0) -> void:
 	var target := _board.cell_to_position(state.current_col, state.current_row)
 	var offset := (piece.position - target).abs()
 	var half := GameConfig.GRID_SIZE / 2.0
@@ -147,7 +147,7 @@ func _slide_to_cell(piece: Piece, state: PieceState) -> void:
 		piece.position = target
 		return
 
-	await piece.slide_to(target, 1.0)
+	await piece.slide_to(target, height)
 
 
 func return_to_stand(state: PieceState) -> void:

@@ -33,6 +33,7 @@ func _initialize() -> void:
 	await _check_drop_animation(main)
 	await _check_capture_after_landing(main)
 	await _check_promotion_flip(main)
+	await _check_drop_strength(main)
 	await _check_input_blocked_while_moving(main)
 	await _check_capture_flight(main)
 
@@ -578,13 +579,38 @@ func _check_drop_animation(main: Node2D) -> void:
 	board_view.drop_piece(state)
 	_expect("drop animation: moves the piece node onto the board", piece.get_parent() == main.board)
 	_expect("drop animation: starts from the piece stand position", piece.position.distance_to(stand_position) < 1.0)
-	piece._lift_tween.custom_step(Piece.LIFT_SEC)
-	_expect("drop animation: scales up to 1.15x before reaching the drop square", piece.scale.is_equal_approx(base_scale * Piece.SELECTED_SCALE) and piece.position != _cell_position(4, 4))
+	piece._lift_tween.custom_step(Piece.LIFT_SEC * Piece.DROP_LIFT)
+	_expect("drop animation: scales up to 1.25x before reaching the drop square", piece.scale.is_equal_approx(base_scale * Piece.DROP_SCALE) and piece.position != _cell_position(4, 4))
+	_expect("drop animation: casts a deeper shadow than a board move", piece._shadow.modulate.a > Piece.HELD_SHADOW_COLOR.a)
 
 	await _wait_for_animation()
 	_expect("drop animation: reaches the drop square", piece.position == _cell_position(4, 4))
 	await board_view.land_piece(state)
 	_expect("drop animation: restores the draw order after landing", piece.z_index == 0)
+
+
+func _check_drop_strength(main: Node2D) -> void:
+	var board_view = main.board_view
+	main._reset_game(MatchSettings.new())
+	await process_frame
+	var stand: PieceStand = main.sente_piece_stand
+	var tapped: PieceState = main.game_state.get_piece(3, 0)
+	main.game_state.capture(tapped)
+	board_view.capture_piece(tapped)
+	stand.update_layout(true)
+	var tapped_piece: Piece = board_view._node_for(tapped)
+	var base_scale := tapped_piece.scale
+
+	board_view.hold(tapped, false)
+	_settle(tapped_piece)
+	main.game_state.drop_piece(tapped, 3, 4)
+	board_view.drop_piece(tapped)
+	_expect("drop animation: keeps rising from 1.15x for a tapped piece in hand", tapped_piece.lift == 1.0 and tapped_piece._lift_tween.is_running())
+	tapped_piece._lift_tween.custom_step(Piece.LIFT_SEC * (Piece.DROP_LIFT - 1.0))
+	_expect("drop animation: scales a tapped piece in hand up to 1.25x", tapped_piece.scale.is_equal_approx(base_scale * Piece.DROP_SCALE))
+	await _wait_for_animation()
+	board_view.land_piece(tapped)
+	_settle(tapped_piece)
 
 
 func _check_capture_after_landing(main: Node2D) -> void:
