@@ -95,6 +95,22 @@ func _check_dialog() -> void:
 	_expect("dialog: uses DangerButton for the Yes button when asking whether to resign", dialog.yes_button.theme_type_variation == &"DangerButton")
 	_expect("dialog: uses DialogButton for the No button when asking whether to resign", dialog.no_button.theme_type_variation == &"DialogButton")
 	dialog._on_no_pressed()
+	var yes_header := Control.new()
+	var no_header := Control.new()
+	dialog.ask_user_with_button_headers("成りますか？", "成る", "成らない", yes_header, no_header)
+	await process_frame
+	_expect("dialog: puts the Yes header right above the Yes button", dialog.yes_header_slot.get_child(0) == yes_header and is_equal_approx(dialog.yes_header_slot.get_global_rect().get_center().x, dialog.yes_button.get_global_rect().get_center().x))
+	_expect("dialog: puts the No header right above the No button", dialog.no_header_slot.get_child(0) == no_header and is_equal_approx(dialog.no_header_slot.get_global_rect().get_center().x, dialog.no_button.get_global_rect().get_center().x))
+	_expect("dialog: places the headers above the buttons", dialog.yes_header_slot.get_global_rect().end.y <= dialog.yes_button.get_global_rect().position.y)
+	dialog._on_no_pressed()
+	dialog.ask_user_with_button_headers("成りますか？", "成る", "この文言はボタンの最小幅より長い", Control.new(), Control.new())
+	await process_frame
+	_expect("dialog: keeps the No header centered above a button widened by its new text", is_equal_approx(dialog.no_header_slot.get_global_rect().get_center().x, dialog.no_button.get_global_rect().get_center().x))
+	dialog._on_no_pressed()
+	dialogs.request_resign()
+	await process_frame
+	_expect("dialog: hides the button headers in a dialog without them", not dialog.yes_header_slot.is_visible_in_tree() and dialog.yes_header_slot.get_child_count() == 0 and dialog.no_header_slot.get_child_count() == 0)
+	dialog._on_no_pressed()
 	dialogs.request_promotion()
 	_expect("dialog: reverts the Yes button to DialogButton when next asking whether to promote", dialog.yes_button.theme_type_variation == &"DialogButton")
 	_expect("dialog: uses DialogButton for the No button too when asking whether to promote", dialog.no_button.theme_type_variation == &"DialogButton")

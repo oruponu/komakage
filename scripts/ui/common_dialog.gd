@@ -14,6 +14,7 @@ const ROW_LABEL_GAP = 16
 const OPEN_SEC = 0.15
 const CLOSE_SEC = 0.1
 const OPEN_SCALE = 0.96
+const HEADER_GAP = 12
 
 
 @onready var overlay: ColorRect = $Overlay
@@ -22,6 +23,9 @@ const OPEN_SCALE = 0.96
 @onready var yes_button: Button = $Overlay/PanelContainer/VBoxContainer/HBoxContainer/YesButton
 @onready var no_button: Button = $Overlay/PanelContainer/VBoxContainer/HBoxContainer/NoButton
 
+var yes_header_slot: CenterContainer
+var no_header_slot: CenterContainer
+var _header_row: HBoxContainer
 var _choice_box: VBoxContainer
 var _choice_rows: Array[HBoxContainer] = []
 var _choice_labels: Array[Label] = []
@@ -45,17 +49,51 @@ func _ready() -> void:
 	var box := message_label.get_parent()
 	box.add_child(_choice_box)
 	box.move_child(_choice_box, message_label.get_index() + 1)
+	_add_header_row()
 	hide()
+
+
+func _add_header_row() -> void:
+	var button_row := yes_button.get_parent() as HBoxContainer
+	var box := button_row.get_parent()
+	var area := VBoxContainer.new()
+	area.add_theme_constant_override("separation", HEADER_GAP)
+	box.add_child(area)
+	box.move_child(area, button_row.get_index())
+	_header_row = HBoxContainer.new()
+	_header_row.add_theme_constant_override("separation", button_row.get_theme_constant("separation"))
+	_header_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_header_row.hide()
+	area.add_child(_header_row)
+	no_header_slot = CenterContainer.new()
+	yes_header_slot = CenterContainer.new()
+	_header_row.add_child(no_header_slot)
+	_header_row.add_child(yes_header_slot)
+	button_row.reparent(area, false)
 
 
 func ask_user(message: String, yes_text: String = "はい", no_text: String = "いいえ", is_destructive: bool = false) -> bool:
 	_choice_box.hide()
+	_clear_button_headers()
 	_open(message, yes_text, no_text, is_destructive)
+	return await decided
+
+
+func ask_user_with_button_headers(message: String, yes_text: String, no_text: String, yes_header: Control, no_header: Control) -> bool:
+	_choice_box.hide()
+	_clear_button_headers()
+	yes_header_slot.add_child(yes_header)
+	no_header_slot.add_child(no_header)
+	_header_row.show()
+	_open(message, yes_text, no_text, false)
+	yes_header_slot.custom_minimum_size.x = yes_button.get_combined_minimum_size().x
+	no_header_slot.custom_minimum_size.x = no_button.get_combined_minimum_size().x
 	return await decided
 
 
 func ask_user_with_choices(message: String, row_labels: Array[String], rows: Array, selected: Array[int], yes_text: String, no_text: String, is_destructive: bool = false) -> Array[int]:
 	_choice_box.show()
+	_clear_button_headers()
 	_set_choices(row_labels, rows, selected)
 	_open(message, yes_text, no_text, is_destructive)
 	var result: bool = await decided
@@ -84,6 +122,14 @@ func set_choice_row_visible(row: int, visible: bool) -> void:
 func set_min_button_height(height: float) -> void:
 	yes_button.custom_minimum_size.y = height
 	no_button.custom_minimum_size.y = height
+
+
+func _clear_button_headers() -> void:
+	_header_row.hide()
+	for slot: CenterContainer in [yes_header_slot, no_header_slot]:
+		for child in slot.get_children():
+			slot.remove_child(child)
+			child.queue_free()
 
 
 func _open(message: String, yes_text: String, no_text: String, is_destructive: bool) -> void:
