@@ -30,6 +30,7 @@ var _choice_box: VBoxContainer
 var _choice_rows: Array[HBoxContainer] = []
 var _choice_labels: Array[Label] = []
 var _choice_lists: Array[HBoxContainer] = []
+var _choice_notes: Array[Label] = []
 var _choice_buttons: Array[Array] = []
 var _choice_groups: Array[ButtonGroup] = []
 var _is_setting_choices: bool = false
@@ -113,10 +114,26 @@ func choice_row_label(row: int) -> Label:
 	return _choice_labels[row]
 
 
+func choice_row_note(row: int) -> Label:
+	return _choice_notes[row]
+
+
 func set_choice_row_visible(row: int, visible: bool) -> void:
-	_choice_rows[row].modulate.a = 1.0 if visible else 0.0
+	_choice_labels[row].modulate.a = 1.0 if visible else 0.0
+	_choice_lists[row].modulate.a = 1.0 if visible else 0.0
 	for button: Button in _choice_buttons[row]:
 		button.mouse_filter = Control.MOUSE_FILTER_STOP if visible else Control.MOUSE_FILTER_IGNORE
+	_update_choice_note(row)
+
+
+func set_choice_row_note(row: int, text: String) -> void:
+	_choice_notes[row].text = text
+	_update_choice_note(row)
+
+
+func _update_choice_note(row: int) -> void:
+	var note := _choice_notes[row]
+	note.visible = _choice_lists[row].modulate.a == 0.0 and not note.text.is_empty()
 
 
 func set_min_button_height(height: float) -> void:
@@ -181,6 +198,7 @@ func _set_choices(row_labels: Array[String], rows: Array, selected: Array[int]) 
 		_ensure_choice_row(row, choices.size())
 		_choice_rows[row].show()
 		_choice_labels[row].text = row_labels[row]
+		_choice_notes[row].text = ""
 		set_choice_row_visible(row, true)
 		var buttons: Array = _choice_buttons[row]
 		for i in buttons.size():
@@ -210,10 +228,19 @@ func _ensure_choice_row(row: int, count: int) -> void:
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row_box.add_child(label)
 		_choice_labels.append(label)
+		var stack := MarginContainer.new()
+		row_box.add_child(stack)
 		var list := HBoxContainer.new()
 		list.add_theme_constant_override("separation", CHOICE_GAP)
-		row_box.add_child(list)
+		stack.add_child(list)
 		_choice_lists.append(list)
+		var note := Label.new()
+		note.theme_type_variation = &"ChoiceRowLabel"
+		note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		note.hide()
+		stack.add_child(note)
+		_choice_notes.append(note)
 		_choice_buttons.append([])
 		_choice_groups.append(ButtonGroup.new())
 	var buttons: Array = _choice_buttons[row]

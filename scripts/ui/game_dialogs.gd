@@ -6,6 +6,7 @@ extends RefCounted
 const OPPONENT_NAMES: Array[String] = ["AIと対局", "ふたりで対局"]
 const SIDE_NAMES: Array[String] = ["先手", "後手"]
 const ROW_LABELS: Array[String] = ["対局", "先後", "強さ"]
+const TWO_PLAYER_NOTE = "同じ画面で交互に指します"
 
 
 var _common_dialog: CommonDialog
@@ -41,6 +42,7 @@ func _on_new_game_choice_selected(row: int, index: int) -> void:
 	var is_ai := index == MatchSettings.Opponent.AI
 	_common_dialog.set_choice_row_visible(1, is_ai)
 	_common_dialog.set_choice_row_visible(2, is_ai)
+	_common_dialog.set_choice_row_note(1, "" if is_ai else TWO_PLAYER_NOTE)
 
 
 func request_resign() -> bool:

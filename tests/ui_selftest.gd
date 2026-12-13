@@ -159,8 +159,13 @@ func _check_dialog() -> void:
 	await process_frame
 	_expect("dialog: keeps the Start and No buttons in place when those rows turn transparent", [dialog.yes_button.global_position.y, dialog.no_button.global_position.y] == buttons_y)
 	_expect("dialog: keeps its height when the side and strength rows turn transparent", panel.size.y == panel_height)
+	var note := dialog.choice_row_note(1)
+	_expect("dialog: notes that two players take turns on the same screen in the side row for two-player", note.is_visible_in_tree() and note.text == "同じ画面で交互に指します")
+	_expect("dialog: aligns the two-player note with the left edge of the choice buttons", is_equal_approx(note.global_position.x, dialog.choice_button(1, 0).global_position.x))
+	_expect("dialog: shows no note in the strength row for two-player", not dialog.choice_row_note(2).is_visible_in_tree())
 	dialog.choice_button(0, 0).button_pressed = true
 	_expect("dialog: makes the side and strength rows opaque and interactive when vs-AI is pressed", _row_shown(dialog, 1) and _row_shown(dialog, 2))
+	_expect("dialog: hides the two-player note when vs-AI is pressed", not dialog.choice_row_note(1).is_visible_in_tree())
 	await process_frame
 	_expect("dialog: keeps its height when the side and strength rows turn opaque again", panel.size.y == panel_height)
 	dialog.choice_button(0, 1).button_pressed = true
@@ -193,6 +198,7 @@ func _check_dialog() -> void:
 	_expect("choice button: keeps the underline widths over time after being reopened mid-motion", dialog.choice_button(0, 1).underline_ratio == 1.0 and dialog.choice_button(0, 0).underline_ratio == 0.0)
 	_expect("dialog: presses two-player when the mode given as an argument is two-player", dialog.choice_button(0, 1).button_pressed)
 	_expect("dialog: makes the side and strength rows transparent and inert for a two-player argument", _row_hidden(dialog, 1) and _row_hidden(dialog, 2))
+	_expect("dialog: shows the two-player note when opened with two-player as the argument", dialog.choice_row_note(1).is_visible_in_tree())
 	dialog._on_no_pressed()
 	await process_frame
 	_expect("dialog: returns null when the No button is pressed", chosen[0] == null)
@@ -203,6 +209,7 @@ func _check_dialog() -> void:
 	await process_frame
 	dialogs.request_resign()
 	_expect("dialog: hides the choice buttons when asking anything else", choice_buttons.all(func(b: Button) -> bool: return not b.is_visible_in_tree()))
+	_expect("dialog: shows no note when asking anything else", not dialog.choice_row_note(1).is_visible_in_tree())
 	dialog._on_no_pressed()
 
 	dialog.queue_free()
@@ -258,12 +265,12 @@ func _row_buttons(dialog: CommonDialog, row: int) -> Array:
 
 func _row_shown(dialog: CommonDialog, row: int) -> bool:
 	var buttons := _row_buttons(dialog, row)
-	return buttons[0].get_parent().get_parent().modulate.a == 1.0 and buttons.all(func(b: Button) -> bool: return b.mouse_filter == Control.MOUSE_FILTER_STOP and b.is_visible_in_tree())
+	return buttons[0].get_parent().modulate.a == 1.0 and dialog.choice_row_label(row).modulate.a == 1.0 and buttons.all(func(b: Button) -> bool: return b.mouse_filter == Control.MOUSE_FILTER_STOP and b.is_visible_in_tree())
 
 
 func _row_hidden(dialog: CommonDialog, row: int) -> bool:
 	var buttons := _row_buttons(dialog, row)
-	return buttons[0].get_parent().get_parent().modulate.a == 0.0 and buttons.all(func(b: Button) -> bool: return b.mouse_filter == Control.MOUSE_FILTER_IGNORE and b.is_visible_in_tree())
+	return buttons[0].get_parent().modulate.a == 0.0 and dialog.choice_row_label(row).modulate.a == 0.0 and buttons.all(func(b: Button) -> bool: return b.mouse_filter == Control.MOUSE_FILTER_IGNORE and b.is_visible_in_tree())
 
 
 func _check_choice_button() -> void:
