@@ -81,6 +81,14 @@ func _check_dialog() -> void:
 	await process_frame
 	var dialogs := GameDialogs.new(dialog)
 
+	var gote_player := MatchSettings.new()
+	gote_player.player_is_gote = true
+	var two_player := MatchSettings.new()
+	two_player.opponent = MatchSettings.Opponent.HUMAN
+	_expect("dialog: names the winner of a two-player resignation", GameDialogs.format_result(30, GameEnding.Type.RESIGNATION, false, two_player) == "30手で先手の投了\n後手の勝ち")
+	_expect("dialog: describes sennichite as a draw", GameDialogs.format_result(30, GameEnding.Type.SENNICHITE, false, gote_player) == "30手で千日手\n引き分け")
+	_expect("dialog: names the side that broke the perpetual check rule", GameDialogs.format_result(30, GameEnding.Type.PERPETUAL_CHECK, false, two_player) == "30手で連続王手の千日手（先手の反則）\n後手の勝ち")
+
 	dialogs.request_resign()
 	_expect("dialog: uses DangerButton for the Yes button when asking whether to resign", dialog.yes_button.theme_type_variation == &"DangerButton")
 	_expect("dialog: uses DialogButton for the No button when asking whether to resign", dialog.no_button.theme_type_variation == &"DialogButton")

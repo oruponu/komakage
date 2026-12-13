@@ -57,14 +57,25 @@ func request_promotion() -> bool:
 	return await _common_dialog.ask_user("成りますか？", "成る", "成らない")
 
 
-func show_result(move_count: int, ending: GameEnding.Type, is_sente_win: bool) -> void:
+func show_result(move_count: int, ending: GameEnding.Type, is_sente_win: bool, settings: MatchSettings) -> void:
+	await _common_dialog.ask_user(format_result(move_count, ending, is_sente_win, settings), "OK", "")
+
+
+static func format_result(move_count: int, ending: GameEnding.Type, is_sente_win: bool, settings: MatchSettings) -> String:
 	var winner_text := "先手" if is_sente_win else "後手"
-	var message: String
+	var loser_text := "後手" if is_sente_win else "先手"
+	var reason: String
 	match ending:
 		GameEnding.Type.RESIGNATION:
-			message = "まで、%d手で%sの勝ち。" % [move_count, winner_text]
+			reason = "%d手で%sの投了" % [move_count, loser_text]
 		GameEnding.Type.SENNICHITE:
-			message = "まで、%d手で千日手。引き分け。" % move_count
+			return "%d手で千日手\n引き分け" % move_count
 		GameEnding.Type.PERPETUAL_CHECK:
-			message = "まで、%d手で連続王手の千日手。%sの反則勝ち。" % [move_count, winner_text]
-	await _common_dialog.ask_user(message, "OK", "")
+			reason = "%d手で連続王手の千日手（%sの反則）" % [move_count, loser_text]
+
+	var result: String
+	if settings.opponent == MatchSettings.Opponent.AI:
+		result = "あなたの勝ち" if is_sente_win != settings.player_is_gote else "あなたの負け"
+	else:
+		result = "%sの勝ち" % winner_text
+	return "%s\n%s" % [reason, result]
