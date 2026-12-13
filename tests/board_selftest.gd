@@ -118,6 +118,8 @@ func _check_texture_files() -> void:
 	_expect_texture_size("image files: tatami measures 256x256", "res://assets/images/tatami.png", Vector2(256, 256))
 	var tatami_import := ConfigFile.new()
 	_expect("image files: tatami generates mipmaps on import", tatami_import.load("res://assets/images/tatami.png.import") == OK and tatami_import.get_value("params", "mipmaps/generate", false) == true)
+	var piece_import := ConfigFile.new()
+	_expect("image files: piece generates mipmaps on import", piece_import.load("res://assets/images/piece.png.import") == OK and piece_import.get_value("params", "mipmaps/generate", false) == true)
 
 
 func _expect_texture_size(label: String, path: String, size: Vector2) -> void:
@@ -149,6 +151,9 @@ func _check_piece_shadow(main: Node2D) -> void:
 	var sente: Piece = main.board_view._node_for(main.game_state.get_piece(2, 6))
 	var gote: Piece = main.board_view._node_for(main.game_state.get_piece(4, 2))
 	_expect("piece shadow: draws below the piece image", sente._shadow.get_index() == 0)
+	var sprite: Sprite2D = sente.get_node("Sprite2D")
+	_expect("piece: samples the piece image with linear filtering and mipmaps", sprite.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
+	_expect("piece: keeps the default filter for the character and the shadow", sente.label.texture_filter == CanvasItem.TEXTURE_FILTER_PARENT_NODE and sente._shadow.texture_filter == CanvasItem.TEXTURE_FILTER_PARENT_NODE)
 	_expect("piece shadow: offsets a sente piece's shadow by (2, 4) toward the lower right", _shadow_offset(sente).is_equal_approx(Vector2(2, 4)))
 	_expect("piece shadow: offsets a gote piece's shadow by (2, 4) toward the lower right too", _shadow_offset(gote).is_equal_approx(Vector2(2, 4)))
 	_expect("piece shadow: tints the white image with translucent dark brown", sente._shadow.modulate == Color("2a180866"))
