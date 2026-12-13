@@ -40,6 +40,7 @@ func _initialize() -> void:
 	await _check_new_game_ai_second()
 	await _check_cancel_new_game_keeps_settings()
 	await _check_promotion_highlight()
+	await _check_new_game_emphasis()
 
 	DirAccess.remove_absolute(SAVE_PATH)
 	print("== save_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
@@ -719,3 +720,25 @@ func _wait_for_move(main: Node2D) -> void:
 	var deadline := Time.get_ticks_msec() + 10000
 	while main.is_piece_moving and Time.get_ticks_msec() < deadline:
 		await process_frame
+
+
+func _check_new_game_emphasis() -> void:
+	DirAccess.remove_absolute(SAVE_PATH)
+	var main := await _start_main()
+	_expect("new game: emphasizes the sente turn card when starting without a save", main.sente_turn_card._emphasis_tween != null and main.sente_turn_card._emphasis_tween.is_valid())
+	var old_tween: Tween = main.sente_turn_card._emphasis_tween
+	old_tween.custom_step(0.1)
+	_expect("new game: is mid-emphasis before starting another new game (precondition)", main.sente_turn_card.emphasis > 0.0)
+	main._reset_game(MatchSettings.new())
+	_expect("new game: stops the earlier emphasis when a new game starts mid-emphasis", not old_tween.is_valid())
+	_expect("new game: restarts the sente emphasis from zero when a new game starts mid-emphasis", is_zero_approx(main.sente_turn_card.emphasis) and main.sente_turn_card._emphasis_tween != old_tween and main.sente_turn_card._emphasis_tween.is_valid())
+	var state: PieceState = main.game_state.get_piece(2, 6)
+	main._on_move_submitted(state, 2, 5, PromotionMode.Type.FORCE_STAY)
+	var deadline := Time.get_ticks_msec() + 10000
+	while (main.game_state.move_count < 2 or main.is_ai_thinking) and Time.get_ticks_msec() < deadline:
+		await process_frame
+	await _finish_main(main)
+
+	var restored := await _start_main()
+	_expect("resume: does not emphasize either turn card", is_zero_approx(restored.sente_turn_card.emphasis) and is_zero_approx(restored.gote_turn_card.emphasis) and (restored.sente_turn_card._emphasis_tween == null or not restored.sente_turn_card._emphasis_tween.is_valid()))
+	await _finish_main(restored)

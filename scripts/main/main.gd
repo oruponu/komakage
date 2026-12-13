@@ -188,6 +188,7 @@ func _update_button_states() -> void:
 
 func _reset_game(new_settings: MatchSettings) -> void:
 	_set_up_game([], new_settings)
+	sente_turn_card.play_emphasis()
 	_save_game()
 
 
@@ -205,6 +206,8 @@ func _set_up_game(moves: Array, new_settings: MatchSettings) -> bool:
 	is_ai_thinking = false
 	_ending = {}
 	_clear_hint()
+	for card: TurnCard in [sente_turn_card, gote_turn_card]:
+		card.stop_emphasis()
 
 	engine_worker.stop()
 	_apply_settings(new_settings)

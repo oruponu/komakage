@@ -8,17 +8,25 @@ const SEPARATION = 14
 const TEXT_SEPARATION = -4
 const NAME_SEPARATION = 8
 const HIGHLIGHT_INSET = 10.0
+const EMPHASIS_ALPHA = 0.2
+const EMPHASIS_RISE_SEC = 0.3
+const EMPHASIS_FALL_SEC = 0.5
 
 
 @export var is_gote: bool = false
 
 var is_active: bool = false
+var emphasis: float = 0.0:
+	set(value):
+		emphasis = value
+		queue_redraw()
 var seal_label: Label
 var name_label: Label
 var level_label: Label
 var status_label: Label
 
 var _is_ai: bool = false
+var _emphasis_tween: Tween
 
 
 func _ready() -> void:
@@ -71,12 +79,30 @@ func _ready() -> void:
 func _draw() -> void:
 	if is_active:
 		draw_style_box(get_theme_stylebox(&"panel", &"HistoryRowCurrent"), highlight_rect())
+		if emphasis > 0.0:
+			draw_rect(highlight_rect(), Color(WaTheme.SHU, EMPHASIS_ALPHA * emphasis))
 
 
 func set_active(active: bool) -> void:
 	is_active = active
+	if not active:
+		stop_emphasis()
 	status_label.visible = active
 	queue_redraw()
+
+
+func play_emphasis() -> void:
+	stop_emphasis()
+	_emphasis_tween = create_tween()
+	_emphasis_tween.tween_property(self, "emphasis", 1.0, EMPHASIS_RISE_SEC).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_emphasis_tween.tween_property(self, "emphasis", 0.0, EMPHASIS_FALL_SEC).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+
+
+func stop_emphasis() -> void:
+	if _emphasis_tween != null:
+		_emphasis_tween.kill()
+		_emphasis_tween = null
+	emphasis = 0.0
 
 
 func hide_status() -> void:
