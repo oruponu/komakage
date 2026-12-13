@@ -293,6 +293,12 @@ func _save_game() -> void:
 	GameSave.write(GameConfig.save_path, game_state.move_history, _ending, settings)
 
 
+func _input(event: InputEvent) -> void:
+	var motion := event as InputEventMouseMotion
+	if motion != null and input_controller.holding_state() != null:
+		input_controller.handle_hover(_tap_coord(motion))
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	var mouse_button := event as InputEventMouseButton
 	if mouse_button == null or not mouse_button.pressed or mouse_button.button_index != MOUSE_BUTTON_LEFT:
@@ -306,8 +312,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-func _tap_coord(event: InputEventMouseButton) -> Vector2i:
-	var local_event := board.make_input_local(event) as InputEventMouseButton
+func _tap_coord(event: InputEventMouse) -> Vector2i:
+	var local_event := board.make_input_local(event) as InputEventMouse
 	var coord := board.position_to_cell(local_event.position)
 	if coord.x < 0 or coord.x >= GameConfig.BOARD_COLS or coord.y < 0 or coord.y >= GameConfig.BOARD_ROWS:
 		return InputController.OUTSIDE

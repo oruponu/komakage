@@ -91,6 +91,13 @@ func handle_tap(coord: Vector2i, state: PieceState, is_touch: bool) -> void:
 		_pick_up(state, false)
 
 
+func handle_hover(coord: Vector2i) -> void:
+	if _follows_mouse and coord in destinations_of(_piece_moves):
+		_board.show_hover(coord)
+	else:
+		_board.clear_hover()
+
+
 func holding_state() -> PieceState:
 	return _holding_state
 

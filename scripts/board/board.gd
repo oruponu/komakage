@@ -28,6 +28,9 @@ const CAPTURE_CORNER_COLOR = Color("2b2622bf")
 const CAPTURE_CORNER_LENGTH = 13.0
 const CAPTURE_CORNER_WIDTH = 3.0
 const CAPTURE_CORNER_INSET = 2.0
+const HOVER_FRAME_COLOR = CAPTURE_CORNER_COLOR
+const HOVER_FRAME_WIDTH = 2.0
+const NO_HOVER = Vector2i(-1, -1)
 const LAST_MOVE_COLOR = Color("b8322a4d")
 const LAST_MOVE_FADE_SEC = 0.2
 const SELECTION_WIDTH = 4.0
@@ -37,6 +40,7 @@ const MARGIN = 22.5
 
 
 var is_flipped: bool = false
+var hover_coord: Vector2i = NO_HOVER
 
 var _active_guides: Array[Vector2i] = []
 var _capture_guides: Array[Vector2i] = []
@@ -167,6 +171,7 @@ func show_guides(destinations: Array[Vector2i], captures: Array[Vector2i]) -> vo
 func clear_guides() -> void:
 	_active_guides.clear()
 	_capture_guides.clear()
+	hover_coord = NO_HOVER
 	if _guide_layer != null:
 		_guide_layer.queue_redraw()
 
@@ -180,6 +185,23 @@ func _draw_guides() -> void:
 		else:
 			_guide_layer.draw_circle(center, GUIDE_DOT_RADIUS, GUIDE_DOT_COLOR)
 			_guide_layer.draw_arc(center, GUIDE_DOT_RADIUS + GUIDE_DOT_RIM_WIDTH / 2.0, 0.0, TAU, 32, GUIDE_DOT_RIM_COLOR, GUIDE_DOT_RIM_WIDTH, true)
+
+	if hover_coord in _active_guides:
+		var cell := Rect2(_cell_top_left(hover_coord.x, hover_coord.y), Vector2.ONE * GameConfig.GRID_SIZE)
+		for rect in frame_rects(cell, HOVER_FRAME_WIDTH):
+			_guide_layer.draw_rect(rect, HOVER_FRAME_COLOR)
+
+
+func show_hover(coord: Vector2i) -> void:
+	if hover_coord == coord:
+		return
+	hover_coord = coord
+	if _guide_layer != null:
+		_guide_layer.queue_redraw()
+
+
+func clear_hover() -> void:
+	show_hover(NO_HOVER)
 
 
 func _draw_capture_corners(center: Vector2, half: Vector2) -> void:

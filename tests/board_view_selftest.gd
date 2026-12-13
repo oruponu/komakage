@@ -14,6 +14,7 @@ func _initialize() -> void:
 	await process_frame
 
 	_check_input_controller(main)
+	_check_hover_frame(main)
 	_check_tap_routing(main)
 	_check_touch_input(main)
 	_check_board_hold_release(main)
@@ -100,6 +101,50 @@ func _check_input_controller(main: Node2D) -> void:
 	input.handle_tap(Vector2i(-1, -1), null, false)
 	_expect("mouse input: cancels when outside the board is clicked", not piece.is_held)
 	_expect("mouse input: returns the piece to its origin square on a click cancel", piece.position == _cell_position(2, 6))
+
+
+func _check_hover_frame(main: Node2D) -> void:
+	var controller: InputController = main.input_controller
+	var board: Board = main.board
+	var pawn: PieceState = main.game_state.get_piece(2, 6)
+	controller.handle_tap(Vector2i(2, 6), pawn, false)
+	controller.handle_hover(Vector2i(2, 5))
+	_expect("hover frame: outlines a legal destination under the cursor while a piece follows the mouse", board.hover_coord == Vector2i(2, 5))
+	controller.handle_hover(Vector2i(4, 4))
+	_expect("hover frame: clears when the cursor moves off the legal destinations", board.hover_coord == Vector2i(-1, -1))
+	controller.handle_hover(Vector2i(2, 5))
+	controller.cancel_holding()
+	_expect("hover frame: clears when the piece is put back", board.hover_coord == Vector2i(-1, -1))
+
+	controller.handle_tap(Vector2i(2, 6), pawn, false)
+	controller.handle_hover(Vector2i(2, 5))
+	main._on_layout_changed(true)
+	_expect("hover frame: clears when the layout changes", board.hover_coord == Vector2i(-1, -1))
+
+	var detached := InputController.new(main.game_state, board, main.board_view, main._shogi_engine, main.sfen_serializer)
+	detached.handle_tap(Vector2i(2, 6), pawn, false)
+	detached.handle_hover(Vector2i(2, 5))
+	detached.handle_tap(Vector2i(2, 5), null, false)
+	_expect("hover frame: clears when a move is submitted", board.hover_coord == Vector2i(-1, -1))
+	main.board_view.release(pawn, true)
+
+	controller.handle_tap(Vector2i(2, 6), pawn, true)
+	controller.handle_hover(Vector2i(2, 5))
+	_expect("hover frame: does not outline a destination for a piece picked up by touch", board.hover_coord == Vector2i(-1, -1))
+	controller.cancel_holding()
+
+	controller.handle_tap(Vector2i(2, 6), pawn, false)
+	var motion := InputEventMouseMotion.new()
+	motion.position = board.to_global(_cell_position(2, 5))
+	main._input(motion)
+	_expect("hover frame: follows mouse motion events over the board", board.hover_coord == Vector2i(2, 5))
+	motion.position = board.to_global(Vector2(-30, 100))
+	main._input(motion)
+	_expect("hover frame: clears when the cursor leaves the board", board.hover_coord == Vector2i(-1, -1))
+	controller.cancel_holding()
+	motion.position = board.to_global(_cell_position(2, 5))
+	main._input(motion)
+	_expect("hover frame: ignores mouse motion while nothing is held", board.hover_coord == Vector2i(-1, -1))
 
 
 func _check_board_hold_release(main: Node2D) -> void:
