@@ -106,7 +106,8 @@ func _process(_delta: float) -> void:
 func set_held(held: bool, follows: bool) -> void:
 	is_held = held
 	follows_mouse = held and follows
-	z_index = RAISED_Z_INDEX if held else 0
+	if held:
+		z_index = RAISED_Z_INDEX
 	lift_to(1.0 if held and not follows else 0.0)
 
 
@@ -115,9 +116,13 @@ func lift_to(target: float) -> void:
 	var duration := LIFT_SEC * absf(target - lift)
 	if is_zero_approx(duration):
 		lift = target
+		if is_zero_approx(target):
+			_lower_if_settled()
 	else:
 		_lift_tween = create_tween()
 		_lift_tween.tween_property(self, "lift", target, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		if is_zero_approx(target):
+			_lift_tween.finished.connect(_lower_if_settled)
 	if interrupted_landing:
 		landing_ended.emit()
 
@@ -128,7 +133,6 @@ func slide_to(target: Vector2, height: float) -> void:
 	_slide_tween = create_tween()
 	_slide_tween.tween_property(self, "position", target, GameConfig.PIECE_MOVE_TIME_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	await _slide_tween.finished
-	z_index = 0
 
 
 func play_landing() -> void:
@@ -150,7 +154,16 @@ func play_landing() -> void:
 
 func _end_landing() -> void:
 	_is_landing = false
+	_lower_if_settled()
 	landing_ended.emit()
+
+
+func _lower_if_settled() -> void:
+	if is_held or is_in_flight:
+		return
+	if _slide_tween != null and _slide_tween.is_running():
+		return
+	z_index = 0
 
 
 func _kill_lift_tween() -> bool:

@@ -181,9 +181,21 @@ func _check_hold_in_place(main: Node2D) -> void:
 	_expect("hold in place: scales up to 1.15x in 0.08 s", piece.scale.is_equal_approx(base_scale * Piece.SELECTED_SCALE) and piece.lift == 1.0)
 	board_view.release(state, true)
 	_expect("hold in place: is not yet back to original size right after release", piece.lift > 0.0)
+	_expect("hold in place: keeps the piece above other pieces while shrinking back", piece.z_index > 0)
 	piece._lift_tween.custom_step(Piece.LIFT_SEC)
 	_expect("hold in place: returns to original size after release", piece.scale.is_equal_approx(base_scale))
 	_expect("hold in place: stays on the origin square after release", piece.position == _cell_position(8, 6))
+
+	board_view.hold(state, false)
+	piece._lift_tween.custom_step(Piece.LIFT_SEC)
+	board_view.release(state, true)
+	piece._lift_tween.custom_step(Piece.LIFT_SEC / 2.0)
+	board_view.hold(state, false)
+	piece._lift_tween.custom_step(Piece.LIFT_SEC)
+	_expect("hold in place: keeps a piece reselected while shrinking back above other pieces", piece.is_held and piece.z_index > 0)
+	board_view.release(state, true)
+	piece._lift_tween.custom_step(Piece.LIFT_SEC)
+	_expect("hold in place: restores the draw order after shrinking back", piece.z_index == 0)
 
 	board_view.hold(state, false)
 	piece._lift_tween.custom_step(Piece.LIFT_SEC / 2.0)
@@ -429,7 +441,9 @@ func _check_move_animation(main: Node2D) -> void:
 
 	await _wait_for_animation()
 	_expect("move animation: reaches the destination square", piece.position == _cell_position(2, 5))
-	_expect("move animation: restores the draw order on arrival", piece.z_index == 0)
+	_expect("move animation: keeps the piece above other pieces until it lands", piece.z_index > 0)
+	await board_view.land_piece(state)
+	_expect("move animation: restores the draw order after landing", piece.z_index == 0)
 
 
 func _check_landing(main: Node2D) -> void:
@@ -467,6 +481,19 @@ func _check_landing(main: Node2D) -> void:
 	var mover_piece: Piece = board_view._node_for(mover)
 	var record: MoveRecord = await main.move_executor.execute(mover, 5, 5, PromotionMode.Type.FORCE_STAY)
 	_expect("move animation: finishes the move after the piece returns to original size", record != null and mover_piece.scale.is_equal_approx(base_scale) and not mover_piece._lift_tween.is_running())
+
+	var raised: PieceState = main.game_state.get_piece(8, 6)
+	var raised_piece: Piece = board_view._node_for(raised)
+	var raised_base_scale := raised_piece.scale
+	main.game_state.move_piece(raised, 8, 5)
+	board_view.move_piece(raised)
+	raised_piece._lift_tween.custom_step(Piece.LIFT_SEC)
+	raised_piece._slide_tween.custom_step(GameConfig.PIECE_MOVE_TIME_SEC)
+	_expect("move animation: stays lifted and above other pieces after the slide before landing", raised_piece.lift == 1.0 and raised_piece.z_index > 0)
+	main.game_state.move_piece(raised, 8, 6)
+	board_view.place_piece(raised)
+	_expect("place_piece: lowers a piece still raised after its slide", raised_piece.z_index == 0)
+	_expect("place_piece: returns a piece still raised after its slide to original size", raised_piece.scale.is_equal_approx(raised_base_scale))
 
 	var lifted: PieceState = main.game_state.get_piece(7, 6)
 	var lifted_piece: Piece = board_view._node_for(lifted)
@@ -556,7 +583,8 @@ func _check_drop_animation(main: Node2D) -> void:
 
 	await _wait_for_animation()
 	_expect("drop animation: reaches the drop square", piece.position == _cell_position(4, 4))
-	_expect("drop animation: restores the draw order on arrival", piece.z_index == 0)
+	await board_view.land_piece(state)
+	_expect("drop animation: restores the draw order after landing", piece.z_index == 0)
 
 
 func _check_capture_after_landing(main: Node2D) -> void:
@@ -736,6 +764,7 @@ func _check_promotion_flip(main: Node2D) -> void:
 	var pawn_piece: Piece = board_view._node_for(pawn_state)
 	var record: MoveRecord = await main.move_executor.execute(pawn_state, 8, 5, PromotionMode.Type.FORCE_PROMOTE)
 	_expect("promotion flip: finishes a promoting move after the flip ends", pawn_piece.label.text == "と" and pawn_piece.scale.is_equal_approx(base_scale) and record.is_promotion)
+	_expect("promotion flip: restores the draw order after a promoting move", pawn_piece.z_index == 0)
 
 
 func _check_flipped_board(main: Node2D) -> void:
