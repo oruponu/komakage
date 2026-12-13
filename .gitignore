@@ -17,6 +17,7 @@ extension_src/build/
 
 tools/selfplay/.venv/
 tools/nnue/.venv/
+tools/fonts/.venv/
 tools/selfplay/engines/
 tools/selfplay/results/
 __pycache__/
