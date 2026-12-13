@@ -235,6 +235,30 @@ func _check_arrow_lifecycle() -> void:
 	_expect("hint arrow shape: draws to an adjacent square", HintArrow.has_room(Vector2(35, 35), Vector2(35, 105), 12.0))
 	_expect("hint arrow shape: does not draw when too close to fit both end margins and the head", not HintArrow.has_room(Vector2(35, 35), Vector2(35, 70), 12.0))
 
+	var from := Vector2(35, 35)
+	var to := Vector2(35, 315)
+	var body := HintArrow.body_points(from, to, 12.0)
+	var rim: PackedVector2Array = Geometry2D.offset_polygon(body, HintArrow.RIM_WIDTH / 2.0, Geometry2D.JOIN_ROUND)[0]
+	rim.append(rim[0])
+	var hidden := HintArrow.reveal_mask(from, to, 0.0)
+	_expect("hint arrow reveal: shows neither the body nor the rim at 0",
+			Geometry2D.intersect_polygons(body, hidden).is_empty() and Geometry2D.intersect_polyline_with_polygon(rim, hidden).is_empty())
+	var shaft: Array = Geometry2D.intersect_polygons(body, HintArrow.reveal_mask(from, to, 0.4))
+	var shaft_xs: Array = Array(shaft[0]).map(func(p: Vector2) -> float: return p.x)
+	var shaft_ys: Array = Array(shaft[0]).map(func(p: Vector2) -> float: return p.y)
+	_expect("hint arrow reveal: shows only the shaft before the cut reaches the neck",
+			shaft.size() == 1 and shaft_xs.max() - shaft_xs.min() <= 12.0 + 0.01 and absf(shaft_ys.max() - 153.8) < 0.01)
+	var head: Array = Geometry2D.intersect_polygons(body, HintArrow.reveal_mask(from, to, 0.95))
+	var head_xs: Array = Array(head[0]).map(func(p: Vector2) -> float: return p.x)
+	var head_ys: Array = Array(head[0]).map(func(p: Vector2) -> float: return p.y)
+	_expect("hint arrow reveal: shows only the base side of the head between the neck and the tip",
+			head.size() == 1 and head_xs.max() - head_xs.min() > 12.0 and head_ys.max() < 303.0)
+	var whole: Array = Geometry2D.intersect_polygons(body, HintArrow.reveal_mask(from, to, 1.0))
+	_expect("hint arrow reveal: shows the whole body at 1", whole.size() == 1 and absf(Array(whole[0]).map(func(p: Vector2) -> float: return p.y).max() - 303.0) < 0.01)
+	var fresh := HintArrow.new()
+	_expect("hint arrow reveal: draws the whole arrow by default", fresh.progress == 1.0)
+	fresh.free()
+
 
 func _frames(count: int) -> void:
 	for i in count:

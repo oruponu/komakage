@@ -16,6 +16,10 @@ const HEAD_HALF_WIDTH_RATIO = 1.6
 
 var rank: int = 1
 var key: Variant = null
+var progress: float = 1.0:
+	set(value):
+		progress = value
+		queue_redraw()
 var source := Callable()
 var _from := Vector2.ZERO
 var _to := Vector2.ZERO
@@ -52,6 +56,14 @@ static func has_room(from: Vector2, to: Vector2, width: float) -> bool:
 	return from.distance_to(to) > START_GAP + TIP_GAP + width * HEAD_LENGTH_RATIO
 
 
+static func reveal_mask(from: Vector2, to: Vector2, ratio: float) -> PackedVector2Array:
+	var direction := (to - from).normalized()
+	var reach := WIDTHS[0] * HEAD_HALF_WIDTH_RATIO + RIM_WIDTH * 2.0
+	var side := direction.orthogonal() * reach
+	var cut := from + direction * lerpf(START_GAP - RIM_WIDTH, from.distance_to(to) - TIP_GAP + RIM_WIDTH, ratio)
+	return PackedVector2Array([from + side, cut + side, cut - side, from - side])
+
+
 static func body_points(from: Vector2, to: Vector2, width: float) -> PackedVector2Array:
 	var direction := (to - from).normalized()
 	var side := direction.orthogonal()
@@ -79,5 +91,15 @@ func _draw() -> void:
 
 	var rim: PackedVector2Array = rims[0]
 	rim.append(rim[0])
-	draw_polyline(rim, Color(WaTheme.WASHI, RIM_ALPHA * alpha), RIM_WIDTH)
-	draw_colored_polygon(body, Color(COLOR, alpha))
+	var rim_color := Color(WaTheme.WASHI, RIM_ALPHA * alpha)
+	var body_color := Color(COLOR, alpha)
+	if progress >= 1.0:
+		draw_polyline(rim, rim_color, RIM_WIDTH)
+		draw_colored_polygon(body, body_color)
+		return
+
+	var mask := reveal_mask(_from, _to, progress)
+	for line in Geometry2D.intersect_polyline_with_polygon(rim, mask):
+		draw_polyline(line, rim_color, RIM_WIDTH)
+	for part in Geometry2D.intersect_polygons(body, mask):
+		draw_colored_polygon(part, body_color)
