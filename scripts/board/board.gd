@@ -381,12 +381,15 @@ func show_hint_arrows(entries: Array[Dictionary]) -> void:
 	for entry in ordered:
 		var key: Variant = entry.get("key")
 		var arrow := _take_hint_arrow(unused, key)
-		if arrow == null:
+		var is_new := arrow == null
+		if is_new:
 			arrow = HintArrow.new()
 			arrow.z_index = 6
 			arrow.key = key
 			add_child(arrow)
 		arrow.setup(entry.from, entry.to, entry.rank, entry.get("source", Callable()))
+		if is_new:
+			arrow.grow()
 		move_child(arrow, -1)
 		_hint_arrows.append(arrow)
 

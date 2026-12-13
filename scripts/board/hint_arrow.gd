@@ -12,6 +12,7 @@ const START_GAP = 20.0
 const TIP_GAP = 12.0
 const HEAD_LENGTH_RATIO = 2.4
 const HEAD_HALF_WIDTH_RATIO = 1.6
+const GROW_SEC = 0.18
 
 
 var rank: int = 1
@@ -50,6 +51,11 @@ func setup(from: Vector2, to: Vector2, arrow_rank: int, from_source: Callable = 
 	set_process(source.is_valid())
 	if is_changed:
 		queue_redraw()
+
+
+func grow() -> void:
+	progress = 0.0
+	create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(self, "progress", 1.0, GROW_SEC)
 
 
 static func has_room(from: Vector2, to: Vector2, width: float) -> bool:

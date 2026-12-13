@@ -155,6 +155,25 @@ func _check_arrow_reuse() -> void:
 	board.show_hint_arrows(_entries([plain]))
 	_expect("hint arrow: does not reuse arrows without a key", board._hint_arrows[0] != first)
 
+	board.clear_hint_arrows()
+	board.show_hint_arrows(_entries([a, b]))
+	var growing: HintArrow = board._hint_arrows.filter(func(x: HintArrow) -> bool: return x.key == ["a"])[0]
+	_expect("hint arrow grow: starts a new arrow from 0", board._hint_arrows.all(func(x: HintArrow) -> bool: return x.progress == 0.0))
+	await create_timer(HintArrow.GROW_SEC / 2.0).timeout
+	var partway := growing.progress
+	board.show_hint_arrows(_entries([a, b]))
+	_expect("hint arrow grow: keeps the progress of a reused arrow", board._hint_arrows.has(growing) and growing.progress == partway and partway > 0.0 and partway < 1.0)
+	await create_timer(HintArrow.GROW_SEC + 0.1).timeout
+	_expect("hint arrow grow: reaches 1 in GROW_SEC", board._hint_arrows.all(func(x: HintArrow) -> bool: return x.progress == 1.0))
+	var c := {"from": Vector2(175, 35), "to": Vector2(175, 315), "rank": 3, "key": ["c"]}
+	board.show_hint_arrows(_entries([a, b, c]))
+	var added: HintArrow = board._hint_arrows.filter(func(x: HintArrow) -> bool: return x.key == ["c"])[0]
+	_expect("hint arrow grow: grows only the arrow of a new key", added.progress == 0.0 and growing.progress == 1.0)
+	board.show_hint_arrows(_entries([]))
+	await _frames(2)
+	_expect("hint arrow grow: removes an arrow while it grows", board._hint_arrows.is_empty() and not is_instance_valid(added))
+	_expect("hint arrow grow: takes 0.18 seconds", HintArrow.GROW_SEC == 0.18)
+
 	board.queue_free()
 	await process_frame
 
@@ -290,7 +309,7 @@ func _check_arrow_source() -> void:
 	var draws := [0]
 	following.draw.connect(func() -> void: draws[0] += 1)
 
-	await _frames(2)
+	await create_timer(HintArrow.GROW_SEC + 0.1).timeout
 	_expect("hint arrow: does not process every frame without a source", not plain.is_processing())
 	var before: int = draws[0]
 	await _frames(2)
