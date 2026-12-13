@@ -53,6 +53,7 @@ main() {
 	run_godot_test ui_selftest || exit 1
 	run_godot_test layout_selftest || exit 1
 	run_godot_test save_selftest || exit 1
+	run_godot_test font_subset_selftest || exit 1
 
 	echo "ALL TESTS PASSED"
 }
