@@ -50,13 +50,15 @@ func _ready() -> void:
 
 func ask_user(message: String, yes_text: String = "はい", no_text: String = "いいえ", is_destructive: bool = false) -> bool:
 	_choice_box.hide()
-	return await _ask(message, yes_text, no_text, is_destructive)
+	_open(message, yes_text, no_text, is_destructive)
+	return await decided
 
 
 func ask_user_with_choices(message: String, row_labels: Array[String], rows: Array, selected: Array[int], yes_text: String, no_text: String, is_destructive: bool = false) -> Array[int]:
 	_choice_box.show()
 	_set_choices(row_labels, rows, selected)
-	var result: bool = await _ask(message, yes_text, no_text, is_destructive)
+	_open(message, yes_text, no_text, is_destructive)
+	var result: bool = await decided
 	var chosen: Array[int] = []
 	if not result:
 		return chosen
@@ -84,7 +86,7 @@ func set_min_button_height(height: float) -> void:
 	no_button.custom_minimum_size.y = height
 
 
-func _ask(message: String, yes_text: String, no_text: String, is_destructive: bool) -> bool:
+func _open(message: String, yes_text: String, no_text: String, is_destructive: bool) -> void:
 	message_label.text = message
 	yes_button.text = yes_text
 	yes_button.theme_type_variation = &"DangerButton" if is_destructive else &"DialogButton"
@@ -106,8 +108,6 @@ func _ask(message: String, yes_text: String, no_text: String, is_destructive: bo
 	_tween = create_tween().set_parallel()
 	_tween.tween_property(overlay, "modulate:a", 1.0, OPEN_SEC).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_tween.tween_property(panel, "scale", Vector2.ONE, OPEN_SEC).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	var result: bool = await decided
-	return result
 
 
 func _close(result: bool) -> void:
