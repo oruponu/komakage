@@ -358,7 +358,7 @@ func _finish_turn(record: MoveRecord) -> void:
 	_update_button_states()
 	_update_last_move_highlight()
 	_update_check_highlight()
-	_update_turn_display()
+	_update_turn_display(true)
 
 	var prev_record: MoveRecord = game_state.move_history[-2] if game_state.move_history.size() >= 2 else null
 	move_history_panel.add_move(game_state.move_count, record, prev_record)
@@ -630,10 +630,10 @@ func _drop_source_position(is_gote: bool, piece_type: PieceState.Type) -> Vector
 	return board_view.position_of(game_state.find_hand_piece(is_gote, piece_type))
 
 
-func _update_turn_display() -> void:
+func _update_turn_display(animated: bool = false) -> void:
 	var is_gote_turn := game_state.is_gote_turn()
-	sente_turn_card.set_active(is_game_active and not is_gote_turn)
-	gote_turn_card.set_active(is_game_active and is_gote_turn)
+	sente_turn_card.set_active(is_game_active and not is_gote_turn, animated)
+	gote_turn_card.set_active(is_game_active and is_gote_turn, animated)
 
 
 func _turn_card_of(is_gote: bool) -> TurnCard:

@@ -43,6 +43,7 @@ func _initialize() -> void:
 	await _check_cancel_new_game_keeps_settings()
 	await _check_promotion_highlight()
 	await _check_new_game_emphasis()
+	await _check_turn_card_handoff()
 
 	DirAccess.remove_absolute(SAVE_PATH)
 	print("== save_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
@@ -784,3 +785,34 @@ func _check_restore_then_move() -> void:
 		await process_frame
 	_expect("resume: clears the move origin as soon as the next move lands, before it would fade out", main.game_state.move_history.size() == 3 and not main.is_piece_moving and Time.get_ticks_msec() - started < 900 and main.board._origin_rect == null)
 	await _finish_main(main)
+
+
+func _check_turn_card_handoff() -> void:
+	_write_game([_sente_pawn(), _gote_pawn()], {"opponent": 1})
+	var main := await _start_main()
+	var sente: TurnCard = main.sente_turn_card
+	var gote: TurnCard = main.gote_turn_card
+	await main._on_move_submitted(main.game_state.get_piece(6, 6), 6, 5, PromotionMode.Type.FORCE_STAY)
+	_expect("move submission: switches the turn and status line at once", gote.is_active and gote.status_label.visible and not sente.is_active and not sente.status_label.visible)
+	var is_handing_over := _is_running(sente._highlight_tween) and _is_running(gote._highlight_tween)
+	_expect("move submission: starts handing the highlight from the sente card to the gote card", is_handing_over and is_equal_approx(sente.highlight, 1.0) and is_zero_approx(gote.highlight))
+	if is_handing_over:
+		sente._highlight_tween.custom_step(0.05)
+		gote._highlight_tween.custom_step(0.05)
+	_expect("move submission: is still handing the highlight over after 0.05 s", _is_running(sente._highlight_tween) and _is_running(gote._highlight_tween) and sente.highlight > 0.0 and sente.highlight < 1.0 and gote.highlight > 0.0 and gote.highlight < 1.0)
+	main._undo_to_player_turn()
+	_expect("undo: switches both turn-card highlights at once during the handoff", is_equal_approx(sente.highlight, 1.0) and is_zero_approx(gote.highlight) and not _is_running(sente._highlight_tween) and not _is_running(gote._highlight_tween))
+	await main._on_move_submitted(main.game_state.get_piece(6, 6), 6, 5, PromotionMode.Type.FORCE_STAY)
+	if _is_running(sente._highlight_tween) and _is_running(gote._highlight_tween):
+		sente._highlight_tween.custom_step(TurnCard.HANDOFF_SEC - 0.02)
+		gote._highlight_tween.custom_step(TurnCard.HANDOFF_SEC - 0.02)
+	_expect("move submission: is still handing the highlight over just before 0.15 s", sente.highlight > 0.0 and sente.highlight < 1.0 and gote.highlight > 0.0 and gote.highlight < 1.0)
+	if _is_running(sente._highlight_tween) and _is_running(gote._highlight_tween):
+		sente._highlight_tween.custom_step(0.02)
+		gote._highlight_tween.custom_step(0.02)
+	_expect("move submission: finishes handing the highlight over in 0.15 s", is_zero_approx(sente.highlight) and is_equal_approx(gote.highlight, 1.0))
+	await _finish_main(main)
+
+
+func _is_running(tween: Tween) -> bool:
+	return tween != null and tween.is_valid()
