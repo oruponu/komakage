@@ -28,6 +28,7 @@ func _initialize() -> void:
 	_check_flipped_board(main)
 	await _check_move_animation(main)
 	await _check_landing(main)
+	_check_landing_interrupted(main)
 	_check_carried_piece_lands_at_once(main)
 	await _check_drop_animation(main)
 	await _check_capture_after_landing(main)
@@ -469,6 +470,64 @@ func _check_landing(main: Node2D) -> void:
 	board_view.place_piece(lifted)
 	_expect("place_piece: returns a scaled-up piece to original size", lifted_piece.scale.is_equal_approx(base_scale) and not lifted_piece._lift_tween.is_running())
 	_expect("place_piece: resets the piece shadow offset and opacity of a scaled-up piece", lifted_piece.lift == 0.0 and lifted_piece._shadow.modulate == Color("2a180866"))
+
+
+func _check_landing_interrupted(main: Node2D) -> void:
+	var board_view = main.board_view
+	var state: PieceState = main.game_state.get_piece(6, 6)
+	var piece: Piece = board_view._node_for(state)
+	var base_scale := piece.scale
+
+	var stopped := [false]
+	var scale_on_return := [Vector2.ZERO]
+	var land_and_stop := func() -> void:
+		await piece.play_landing()
+		stopped[0] = true
+		scale_on_return[0] = piece.scale
+	land_and_stop.call()
+	piece._lift_tween.custom_step(Piece.LANDING_SEC / 4.0)
+	piece.stop_motion()
+	_expect("play_landing: returns when stop_motion stops the landing", stopped[0])
+	_expect("play_landing: returns after stop_motion restores the original size", scale_on_return[0].is_equal_approx(base_scale))
+
+	var replaced := [false]
+	var lift_running_on_return := [false]
+	var land_and_lift := func() -> void:
+		await piece.play_landing()
+		replaced[0] = true
+		lift_running_on_return[0] = piece._lift_tween != null and piece._lift_tween.is_running()
+	land_and_lift.call()
+	piece.lift_to(1.0)
+	_expect("play_landing: returns when lift_to replaces the landing", replaced[0])
+	_expect("play_landing: returns after lift_to starts the new lift", lift_running_on_return[0])
+	_settle(piece)
+
+	var first_returned := [false]
+	var second_returned := [false]
+	var first_landing := func() -> void:
+		await piece.play_landing()
+		first_returned[0] = true
+	var second_landing := func() -> void:
+		await piece.play_landing()
+		second_returned[0] = true
+	first_landing.call()
+	second_landing.call()
+	_expect("play_landing: returns the earlier call when a new landing replaces it", first_returned[0])
+	_expect("play_landing: keeps the new call waiting until its own landing ends", not second_returned[0])
+	_settle(piece)
+	_expect("play_landing: returns the new call when its own landing ends", second_returned[0])
+
+	var replaced_returned := [false]
+	var land_then_land_again := func() -> void:
+		await piece.play_landing()
+		piece.play_landing()
+	var replaced_landing := func() -> void:
+		await piece.play_landing()
+		replaced_returned[0] = true
+	land_then_land_again.call()
+	replaced_landing.call()
+	_expect("play_landing: returns a call whose landing a resumed caller replaces at once", replaced_returned[0])
+	_settle(piece)
 
 
 func _check_drop_animation(main: Node2D) -> void:

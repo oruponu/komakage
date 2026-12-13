@@ -3,6 +3,9 @@ class_name Piece
 extends Node2D
 
 
+signal landing_ended
+
+
 const SELECTED_SCALE = 1.15
 const LIFT_SEC = 0.08
 const LANDING_SEC = 0.12
@@ -79,6 +82,8 @@ var _shadow: Sprite2D = null
 var _lift_tween: Tween
 var _flip_tween: Tween
 var _turn_tween: Tween
+var _is_landing: bool = false
+var _landing_serial: int = 0
 
 
 func _ready() -> void:
@@ -104,29 +109,50 @@ func set_held(held: bool, follows: bool) -> void:
 
 
 func lift_to(target: float) -> void:
-	if _lift_tween != null:
-		_lift_tween.kill()
+	var interrupted_landing := _kill_lift_tween()
 	var duration := LIFT_SEC * absf(target - lift)
 	if is_zero_approx(duration):
 		lift = target
-		return
-	_lift_tween = create_tween()
-	_lift_tween.tween_property(self, "lift", target, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	else:
+		_lift_tween = create_tween()
+		_lift_tween.tween_property(self, "lift", target, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if interrupted_landing:
+		landing_ended.emit()
 
 
 func play_landing() -> void:
-	if _lift_tween != null:
-		_lift_tween.kill()
+	var interrupted_landing := _kill_lift_tween()
 	var half_time := LANDING_SEC / 2.0
+	_landing_serial += 1
+	var serial := _landing_serial
+	_is_landing = true
 	_lift_tween = create_tween()
 	_lift_tween.tween_property(self, "lift", 0.0, half_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_lift_tween.parallel().tween_property(self, "squash", LANDING_SCALE, half_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_lift_tween.tween_property(self, "squash", 1.0, half_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	await _lift_tween.finished
+	_lift_tween.finished.connect(_end_landing)
+	if interrupted_landing:
+		landing_ended.emit()
+	if _is_landing and _landing_serial == serial:
+		await landing_ended
+
+
+func _end_landing() -> void:
+	_is_landing = false
+	landing_ended.emit()
+
+
+func _kill_lift_tween() -> bool:
+	if _lift_tween != null:
+		_lift_tween.kill()
+	var was_landing := _is_landing
+	_is_landing = false
+	return was_landing
 
 
 func stop_motion() -> void:
-	for tween: Tween in [_lift_tween, _flip_tween, _turn_tween]:
+	var interrupted_landing := _kill_lift_tween()
+	for tween: Tween in [_flip_tween, _turn_tween]:
 		if tween != null:
 			tween.kill()
 	is_in_flight = false
@@ -135,6 +161,8 @@ func stop_motion() -> void:
 	flip_ratio = 1.0
 	modulate = Color.WHITE
 	refresh_display()
+	if interrupted_landing:
+		landing_ended.emit()
 
 
 func finish_flight() -> void:
