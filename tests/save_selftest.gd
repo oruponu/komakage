@@ -39,6 +39,7 @@ func _initialize() -> void:
 	await _check_new_game_unflips()
 	await _check_new_game_ai_second()
 	await _check_cancel_new_game_keeps_settings()
+	await _check_promotion_highlight()
 
 	DirAccess.remove_absolute(SAVE_PATH)
 	print("== save_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
@@ -678,3 +679,43 @@ func _check_cancel_new_game_keeps_settings() -> void:
 	_expect("new game: No button keeps the board flipped", main.board.is_flipped)
 	_expect("new game: No button keeps the moves played in a flipped game", main.game_state.move_history.size() == 1)
 	await _finish_main(main)
+
+
+func _check_promotion_highlight() -> void:
+	var opening: Array = [
+		_move(2, 6, 2, 5, PieceState.Type.PAWN),
+		_move(6, 2, 6, 3, PieceState.Type.PAWN),
+	]
+
+	_write_game(opening, {"opponent": 1})
+	var main := await _start_main()
+	await create_timer(0.3).timeout
+	main._on_move_submitted(main.game_state.get_piece(1, 7), 6, 2, PromotionMode.Type.ASK_USER)
+	await _wait_for_dialog(main)
+	_expect("promotion prompt: moves the highlight to the landing square before asking", main.board._last_move_rect.position == main.board._cell_top_left(6, 2))
+	await create_timer(0.3).timeout
+	main.common_dialog._on_no_pressed()
+	await _wait_for_move(main)
+	_expect("promotion prompt: keeps the highlight opaque after declining to promote", main.board._last_move_rect.modulate.a == 1.0)
+	await _finish_main(main)
+
+	_write_game(opening, {"opponent": 1})
+	main = await _start_main()
+	main.board.update_last_move_highlight(6, 2)
+	await create_timer(0.3).timeout
+	main._on_move_submitted(main.game_state.get_piece(1, 7), 6, 2, PromotionMode.Type.ASK_USER)
+	await _wait_for_dialog(main)
+	_expect("promotion prompt: restarts the fade-in even on the previous move's square", main.board._last_move_rect.modulate.a < 1.0)
+	await create_timer(0.3).timeout
+	main.common_dialog._on_yes_pressed()
+	await _wait_for_move(main)
+	_expect("promotion prompt: keeps the highlight opaque after promoting", main.board._last_move_rect.modulate.a == 1.0)
+	await main._on_move_submitted(main.game_state.get_piece(7, 0), 6, 2, PromotionMode.Type.FORCE_STAY)
+	_expect("last-move highlight: fades in again for the next move without a promotion prompt", main.board._last_move_rect.modulate.a < 1.0)
+	await _finish_main(main)
+
+
+func _wait_for_move(main: Node2D) -> void:
+	var deadline := Time.get_ticks_msec() + 10000
+	while main.is_piece_moving and Time.get_ticks_msec() < deadline:
+		await process_frame

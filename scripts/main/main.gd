@@ -43,6 +43,7 @@ var settings := MatchSettings.new()
 var _ending: Dictionary = {}
 var _hint_moves: Array[Dictionary] = []
 var _is_hint_shown: bool = false
+var _is_last_move_preshown: bool = false
 var _shogi_engine: ShogiEngine = ShogiEngine.new()
 
 
@@ -390,6 +391,8 @@ func _is_checkmated() -> bool:
 
 
 func _decide_promotion(state: PieceState) -> bool:
+	board.update_last_move_highlight(state.current_col, state.current_row)
+	_is_last_move_preshown = true
 	return await game_dialogs.request_promotion(state)
 
 
@@ -535,6 +538,9 @@ func _undo_last_move() -> void:
 
 
 func _update_last_move_highlight() -> void:
+	if _is_last_move_preshown:
+		_is_last_move_preshown = false
+		return
 	if game_state.move_history.is_empty():
 		board.clear_last_move_highlight()
 	else:
