@@ -112,6 +112,7 @@ func _pick_up(state: PieceState, follows: bool) -> void:
 	if state.is_gote != _game_state.is_gote_turn():
 		return
 
+	_board.dismiss_check_seal()
 	_holding_state = state
 	_follows_mouse = follows
 	_board_view.hold(state, follows)

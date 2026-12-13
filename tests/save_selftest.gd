@@ -310,6 +310,28 @@ func _check_check_marks() -> void:
 	_expect("undo: clears the check mark", not main.board.is_check_seal_playing())
 	await _finish_main(main)
 
+	_write_game(check_moves.slice(0, 2), {"opponent": 1})
+	main = await _start_main()
+	await main._on_move_submitted(main.game_state.get_piece(1, 7), 6, 2, PromotionMode.Type.FORCE_PROMOTE)
+	_expect("move submission: shows the check mark when giving check in a two-player game", main.board.is_check_seal_playing())
+	main.input_controller.handle_tap(Vector2i(7, 0), main.game_state.get_piece(7, 0), true)
+	await create_timer(0.15).timeout
+	_expect("piece selection: clears the check mark without waiting for it to fade", not main.board.is_check_seal_playing())
+	_expect("piece selection: keeps the checked square highlighted", main.board._check_fill != null and main.board._check_fill.position == Vector2(280, 0))
+	await _finish_main(main)
+
+	_write_save({"version": 1, "moves": check_moves.slice(0, 2), "ending": {}})
+	main = await _start_main()
+	await main._on_move_submitted(main.game_state.get_piece(1, 7), 6, 2, PromotionMode.Type.FORCE_PROMOTE)
+	main.engine_worker.stop()
+	main._on_search_completed(_move(7, 0, 6, 2, PieceState.Type.KNIGHT))
+	await create_timer(0.15).timeout
+	_expect("AI move: clears the check mark when the piece starts moving", not main.board.is_check_seal_playing())
+	var deadline := Time.get_ticks_msec() + 10000
+	while main.is_ai_thinking and Time.get_ticks_msec() < deadline:
+		await process_frame
+	await _finish_main(main)
+
 
 func _check_mate_by_move() -> void:
 	var moves: Array = JSON.parse_string(SENTE_MATED_MOVES)

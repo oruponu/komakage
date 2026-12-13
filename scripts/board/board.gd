@@ -291,6 +291,11 @@ func play_check_seal() -> void:
 	_check_seal.play()
 
 
+func dismiss_check_seal() -> void:
+	if _check_seal != null:
+		_check_seal.dismiss()
+
+
 func cancel_check_seal() -> void:
 	if _check_seal != null:
 		_check_seal.cancel()

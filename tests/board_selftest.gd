@@ -296,6 +296,13 @@ func _check_check_seal() -> void:
 	board.play_check_seal()
 	board.cancel_check_seal()
 	_expect("check mark: disappears immediately when canceled", not board.is_check_seal_playing() and not seal.visible)
+	board.play_check_seal()
+	board.dismiss_check_seal()
+	_expect("check mark: starts fading out without waiting when dismissed", seal.visible and CheckSeal.DISMISS_SEC == 0.08)
+	await create_timer(0.15).timeout
+	_expect("check mark: disappears about 0.08 s after being dismissed", not board.is_check_seal_playing() and not seal.visible)
+	board.dismiss_check_seal()
+	_expect("check mark: stays hidden when dismissed while hidden", not board.is_check_seal_playing() and not seal.visible)
 	board.queue_free()
 
 

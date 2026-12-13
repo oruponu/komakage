@@ -439,6 +439,7 @@ func _on_search_completed(move: Dictionary) -> void:
 		_update_button_states()
 		return
 
+	board.dismiss_check_seal()
 	var mode: PromotionMode.Type = PromotionMode.Type.FORCE_PROMOTE if move.is_promotion else PromotionMode.Type.FORCE_STAY
 	var record: MoveRecord = await move_executor.execute(state, move.to_col, move.to_row, mode)
 

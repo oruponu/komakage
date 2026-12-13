@@ -14,6 +14,7 @@ const START_SCALE = 1.25
 const PRESS_SEC = 0.15
 const HOLD_SEC = 0.5
 const FADE_SEC = 0.2
+const DISMISS_SEC = 0.08
 const FONT: Font = preload("res://assets/fonts/YujiSyuku-Regular.ttf")
 const CHARACTERS: Array[String] = ["王", "手"]
 
@@ -57,6 +58,17 @@ func play() -> void:
 	_tween.tween_property(self, "scale", Vector2.ONE, PRESS_SEC).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_tween.tween_interval(HOLD_SEC)
 	_tween.tween_property(self, "modulate:a", 0.0, FADE_SEC)
+	_tween.tween_callback(hide)
+
+
+func dismiss() -> void:
+	if not visible:
+		return
+
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+	_tween = create_tween()
+	_tween.tween_property(self, "modulate:a", 0.0, DISMISS_SEC)
 	_tween.tween_callback(hide)
 
 
