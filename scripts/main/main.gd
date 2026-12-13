@@ -218,10 +218,13 @@ func _set_up_game(moves: Array, new_settings: MatchSettings) -> bool:
 	_update_check_highlight()
 	_update_turn_display()
 
-	if _is_ai_turn():
+	if _is_checkmated():
+		if _is_ai_turn():
+			_end_game.call_deferred(GameEnding.Type.CHECKMATE, game_state.is_gote_turn())
+		else:
+			_ask_checkmate.call_deferred()
+	elif _is_ai_turn():
 		_play_ai_turn()
-	elif _is_checkmated():
-		_ask_checkmate.call_deferred()
 	else:
 		engine_worker.request_analysis()
 	_update_button_states()
@@ -352,7 +355,7 @@ func _finish_turn(record: MoveRecord) -> void:
 			return
 		GameReferee.Outcome.CHECKMATE:
 			if _is_ai_turn():
-				await _end_game(GameEnding.Type.RESIGNATION, is_gote_turn)
+				await _end_game(GameEnding.Type.CHECKMATE, is_gote_turn)
 			else:
 				await _ask_checkmate()
 			return
@@ -370,7 +373,7 @@ func _ask_checkmate() -> void:
 	var is_gote_turn := game_state.is_gote_turn()
 	var chose_to_resign: bool = await game_dialogs.request_checkmate(is_gote_turn)
 	if chose_to_resign:
-		await _end_game(GameEnding.Type.RESIGNATION, is_gote_turn)
+		await _end_game(GameEnding.Type.CHECKMATE, is_gote_turn)
 	else:
 		_undo_to_player_turn()
 
@@ -457,7 +460,11 @@ func _end_game(ending: GameEnding.Type, is_sente_win: bool) -> void:
 	board.cancel_check_seal()
 	sente_turn_card.set_active(false)
 	gote_turn_card.set_active(false)
-	await game_dialogs.show_result(game_state.move_count, ending, is_sente_win, settings)
+	var last_move_text := ""
+	if ending == GameEnding.Type.CHECKMATE:
+		var history := game_state.move_history
+		last_move_text = MoveHistoryPanel.format_move_notation(history[-1], history[-2] if history.size() >= 2 else null)
+	await game_dialogs.show_result(game_state.move_count, ending, is_sente_win, last_move_text, settings)
 	is_game_active = false
 
 	_update_button_states()

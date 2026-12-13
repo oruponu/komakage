@@ -21,6 +21,7 @@ func _initialize() -> void:
 	await _check_restore_while_mated()
 	await _check_check_marks()
 	await _check_mate_by_move()
+	await _check_ai_mated()
 	await _check_invalid_save()
 	await _check_new_game_clears_save()
 	await _check_restore_level()
@@ -278,6 +279,7 @@ func _check_restore_while_mated() -> void:
 	_expect("resume: choosing resign in the checkmate prompt ends the game", not main.is_game_active)
 	_expect("resume: choosing resign in the checkmate prompt clears both turn cards' highlights and status lines", not main.sente_turn_card.is_active and not main.gote_turn_card.is_active and not main.sente_turn_card.status_label.visible and not main.gote_turn_card.status_label.visible)
 	_expect("save: saves the result of choosing resign in the checkmate prompt", _read_save().get("ending", {}).get("is_sente_win", true) == false)
+	_expect("save: records a checkmate when resign is chosen in the checkmate prompt", _read_save().get("ending", {}).get("type") == GameEnding.Type.CHECKMATE)
 	await _finish_main(main)
 
 
@@ -351,6 +353,34 @@ func _check_mate_by_move() -> void:
 	_expect("move submission: does not show the check mark when delivering checkmate", not main.board.is_check_seal_playing())
 	main.common_dialog._on_yes_pressed()
 	await process_frame
+	_expect("game end: records a checkmate when the mated human resigns against the AI", main._ending.get("type") == GameEnding.Type.CHECKMATE)
+	main.common_dialog._on_yes_pressed()
+	await process_frame
+	await _finish_main(main)
+
+
+func _check_ai_mated() -> void:
+	var moves: Array = JSON.parse_string(SENTE_MATED_MOVES)
+	var last: Dictionary = moves.pop_back()
+	_write_game(moves, {"opponent": 0, "player_is_gote": true})
+	var main := await _start_main()
+	main.engine_worker.stop()
+	var state: PieceState = main.game_state.get_piece(int(last.from_col), int(last.from_row))
+	await main._on_move_submitted(state, int(last.to_col), int(last.to_row), PromotionMode.Type.FORCE_STAY)
+	await _wait_for_dialog(main)
+	_expect("game end: shows the checkmate result without a prompt when the AI is mated", main.common_dialog.message_label.text == "30手目 △４九龍で詰み\nあなたの勝ち")
+	_expect("game end: records a checkmate as a gote win when the AI is mated", main._ending.get("type") == GameEnding.Type.CHECKMATE and main._ending.get("is_sente_win") == false)
+	_expect("game end: shows the checkmate row in the move history when the AI is mated", main.move_history_panel.last_entry_text() == "詰み")
+	main.common_dialog._on_yes_pressed()
+	await process_frame
+	main._on_undo_button_pressed()
+	_expect("undo: removes the checkmate from the move history and the save file", main.move_history_panel.last_entry_text() != "詰み" and _read_save().get("ending", {"x": 1}).is_empty() and main.is_game_active)
+	await _finish_main(main)
+
+	_write_game(moves + [last], {"opponent": 0, "player_is_gote": true})
+	main = await _start_main()
+	await _wait_for_dialog(main)
+	_expect("resume: ends the game as checkmate when the AI is mated", main._ending.get("type") == GameEnding.Type.CHECKMATE)
 	main.common_dialog._on_yes_pressed()
 	await process_frame
 	await _finish_main(main)
@@ -496,6 +526,19 @@ func _check_human_mated() -> void:
 	main.common_dialog._on_no_pressed()
 	await process_frame
 	_expect("resume: choosing undo in the checkmate prompt takes back one move in two-player mode", main.game_state.move_history.size() == moves.size() - 1)
+	await _finish_main(main)
+
+	var last: Dictionary = moves.pop_back()
+	_write_game(moves, {"opponent": 1})
+	main = await _start_main()
+	await main._on_move_submitted(main.game_state.get_piece(int(last.from_col), int(last.from_row)), int(last.to_col), int(last.to_row), PromotionMode.Type.FORCE_STAY)
+	await _wait_for_dialog(main)
+	main.common_dialog._on_yes_pressed()
+	await process_frame
+	_expect("game end: records a checkmate as a gote win when the mated side resigns in two-player mode", main._ending.get("type") == GameEnding.Type.CHECKMATE and main._ending.get("is_sente_win") == false)
+	_expect("game end: names the winner in the two-player checkmate result", main.common_dialog.message_label.text.ends_with("後手の勝ち"))
+	main.common_dialog._on_yes_pressed()
+	await process_frame
 	await _finish_main(main)
 
 

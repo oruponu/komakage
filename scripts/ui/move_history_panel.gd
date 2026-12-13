@@ -30,11 +30,13 @@ func add_ending(move_count: int, ending: GameEnding.Type, is_sente_win: bool) ->
 			ending_text = "千日手"
 		GameEnding.Type.PERPETUAL_CHECK:
 			ending_text = "%s反則勝ち" % winner_marker
+		GameEnding.Type.CHECKMATE:
+			ending_text = "詰み"
 	_append_entry_row(move_count, ending_text, ending_text)
 
 
 func add_move(move_count: int, record: MoveRecord, prev_record: MoveRecord) -> void:
-	var move_text := _format_move_notation(record, prev_record)
+	var move_text := format_move_notation(record, prev_record)
 	_append_entry_row(move_count, move_text, "%d %s" % [move_count, move_text])
 
 
@@ -101,7 +103,7 @@ func _mark_current() -> void:
 		rows[i].theme_type_variation = &"HistoryRowCurrent" if i == rows.size() - 1 else &"HistoryRow"
 
 
-func _format_move_notation(record: MoveRecord, prev_record: MoveRecord) -> String:
+static func format_move_notation(record: MoveRecord, prev_record: MoveRecord) -> String:
 	var marker := "△" if record.state.is_gote else "▲"
 
 	var to_col_text := GameConfig.COL_LABELS[record.to_col]
@@ -123,7 +125,7 @@ func _format_move_notation(record: MoveRecord, prev_record: MoveRecord) -> Strin
 	return "%s%s%s%s" % [marker, coord_text, piece_name, action_text]
 
 
-func _get_piece_name(state: PieceState, is_promotion: bool) -> String:
+static func _get_piece_name(state: PieceState, is_promotion: bool) -> String:
 	var use_promoted_name := state.is_promoted and not is_promotion
 	match state.piece_type:
 		PieceState.Type.PAWN: return "と" if use_promoted_name else "歩"

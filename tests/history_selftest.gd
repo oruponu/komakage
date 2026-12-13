@@ -50,6 +50,15 @@ func _check_last_entry(main: Node2D) -> void:
 	_expect("last_entry_text: omits the move count for a game-end row", panel.last_entry_text() == "△投了")
 
 	panel.remove_last_move()
+	panel.add_ending(2, GameEnding.Type.CHECKMATE, true)
+	_expect("last_entry_text: shows the checkmate text for a checkmate row", panel.last_entry_text() == "詰み")
+
+	var first := _make_record(main)
+	var gote_pawn: PieceState = main.game_state.get_piece(2, 2)
+	var recapture := MoveRecord.new(gote_pawn, 2, 2, 2, 5)
+	_expect("format_move_notation: uses the same-square notation for a move to the previous destination", MoveHistoryPanel.format_move_notation(recapture, first) == "△同　歩")
+
+	panel.remove_last_move()
 	_expect("last_move_label: reverts to the previous row when the last row is removed", label.text == "1 ▲７六歩")
 
 	panel.clear()

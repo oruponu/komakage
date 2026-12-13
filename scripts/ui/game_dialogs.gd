@@ -57,15 +57,17 @@ func request_promotion() -> bool:
 	return await _common_dialog.ask_user("成りますか？", "成る", "成らない")
 
 
-func show_result(move_count: int, ending: GameEnding.Type, is_sente_win: bool, settings: MatchSettings) -> void:
-	await _common_dialog.ask_user(format_result(move_count, ending, is_sente_win, settings), "OK", "")
+func show_result(move_count: int, ending: GameEnding.Type, is_sente_win: bool, last_move_text: String, settings: MatchSettings) -> void:
+	await _common_dialog.ask_user(format_result(move_count, ending, is_sente_win, last_move_text, settings), "OK", "")
 
 
-static func format_result(move_count: int, ending: GameEnding.Type, is_sente_win: bool, settings: MatchSettings) -> String:
+static func format_result(move_count: int, ending: GameEnding.Type, is_sente_win: bool, last_move_text: String, settings: MatchSettings) -> String:
 	var winner_text := "先手" if is_sente_win else "後手"
 	var loser_text := "後手" if is_sente_win else "先手"
 	var reason: String
 	match ending:
+		GameEnding.Type.CHECKMATE:
+			reason = "%d手目 %sで詰み" % [move_count, last_move_text.replace("　", "")]
 		GameEnding.Type.RESIGNATION:
 			reason = "%d手で%sの投了" % [move_count, loser_text]
 		GameEnding.Type.SENNICHITE:
