@@ -7,6 +7,7 @@ signal landing_ended
 
 
 const SELECTED_SCALE = 1.15
+const RAISED_Z_INDEX = 10
 const LIFT_SEC = 0.08
 const LANDING_SEC = 0.12
 const LANDING_SCALE = 0.96
@@ -82,6 +83,7 @@ var _shadow: Sprite2D = null
 var _lift_tween: Tween
 var _flip_tween: Tween
 var _turn_tween: Tween
+var _slide_tween: Tween
 var _is_landing: bool = false
 var _landing_serial: int = 0
 
@@ -118,6 +120,15 @@ func lift_to(target: float) -> void:
 		_lift_tween.tween_property(self, "lift", target, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	if interrupted_landing:
 		landing_ended.emit()
+
+
+func slide_to(target: Vector2, height: float) -> void:
+	lift_to(height)
+	z_index = RAISED_Z_INDEX
+	_slide_tween = create_tween()
+	_slide_tween.tween_property(self, "position", target, GameConfig.PIECE_MOVE_TIME_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await _slide_tween.finished
+	z_index = 0
 
 
 func play_landing() -> void:

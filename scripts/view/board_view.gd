@@ -3,9 +3,6 @@ class_name BoardView
 extends RefCounted
 
 
-const MOVING_Z_INDEX = 10
-
-
 var _game_state: GameState
 var _board: Board
 var _sente_piece_stand: PieceStand
@@ -150,12 +147,7 @@ func _slide_to_cell(piece: Piece, state: PieceState) -> void:
 		piece.position = target
 		return
 
-	piece.lift_to(1.0)
-	piece.z_index = MOVING_Z_INDEX
-	var tween := piece.create_tween()
-	tween.tween_property(piece, "position", target, GameConfig.PIECE_MOVE_TIME_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	await tween.finished
-	piece.z_index = 0
+	await piece.slide_to(target, 1.0)
 
 
 func return_to_stand(state: PieceState) -> void:
