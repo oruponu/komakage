@@ -361,7 +361,7 @@ func _finish_turn(record: MoveRecord) -> void:
 	_update_turn_display(true)
 
 	var prev_record: MoveRecord = game_state.move_history[-2] if game_state.move_history.size() >= 2 else null
-	move_history_panel.add_move(game_state.move_count, record, prev_record)
+	move_history_panel.add_move(game_state.move_count, record, prev_record, true)
 
 	var is_gote_turn := game_state.is_gote_turn()
 	match outcome:
@@ -478,7 +478,7 @@ func _on_search_completed(move: Dictionary) -> void:
 func _end_game(ending: GameEnding.Type, is_sente_win: bool, pauses_before_result: bool = false) -> void:
 	engine_worker.stop()
 	_clear_hint()
-	move_history_panel.add_ending(game_state.move_count + 1, ending, is_sente_win)
+	move_history_panel.add_ending(game_state.move_count + 1, ending, is_sente_win, true)
 	_ending = {"type": ending, "is_sente_win": is_sente_win}
 	_save_game()
 	board.cancel_check_seal()

@@ -792,7 +792,11 @@ func _check_turn_card_handoff() -> void:
 	var main := await _start_main()
 	var sente: TurnCard = main.sente_turn_card
 	var gote: TurnCard = main.gote_turn_card
+	var history: MoveHistoryPanel = main.move_history_panel
+	var restored_rows := history.history_list.get_children()
+	_expect("resume: shows every replayed move history row at once", restored_rows.size() == 3 and restored_rows.all(func(row: Control) -> bool: return is_equal_approx(row.modulate.a, 1.0)))
 	await main._on_move_submitted(main.game_state.get_piece(6, 6), 6, 5, PromotionMode.Type.FORCE_STAY)
+	_expect("move submission: fades the new move history row in", is_zero_approx(history.history_list.get_children()[-1].modulate.a))
 	_expect("move submission: switches the turn and status line at once", gote.is_active and gote.status_label.visible and not sente.is_active and not sente.status_label.visible)
 	var is_handing_over := _is_running(sente._highlight_tween) and _is_running(gote._highlight_tween)
 	_expect("move submission: starts handing the highlight from the sente card to the gote card", is_handing_over and is_equal_approx(sente.highlight, 1.0) and is_zero_approx(gote.highlight))
@@ -811,6 +815,10 @@ func _check_turn_card_handoff() -> void:
 		sente._highlight_tween.custom_step(0.02)
 		gote._highlight_tween.custom_step(0.02)
 	_expect("move submission: finishes handing the highlight over in 0.15 s", is_zero_approx(sente.highlight) and is_equal_approx(gote.highlight, 1.0))
+	main._end_game(GameEnding.Type.RESIGNATION, false)
+	_expect("game end: fades the ending row in", is_zero_approx(history.history_list.get_children()[-1].modulate.a))
+	main.common_dialog._on_yes_pressed()
+	await process_frame
 	await _finish_main(main)
 
 
