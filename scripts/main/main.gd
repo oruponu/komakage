@@ -2,6 +2,7 @@ extends Node2D
 
 
 const CHECKMATE_VIEW_SEC = 0.3
+const ENDING_PAUSE_SEC = 0.4
 
 
 @onready var board: Board = $Board
@@ -349,13 +350,13 @@ func _finish_turn(record: MoveRecord) -> void:
 	var is_gote_turn := game_state.is_gote_turn()
 	match outcome:
 		GameReferee.Outcome.SENNICHITE:
-			await _end_game(GameEnding.Type.SENNICHITE, false)
+			await _end_game(GameEnding.Type.SENNICHITE, false, true)
 			return
 		GameReferee.Outcome.SENTE_WINS_BY_PERPETUAL_CHECK:
-			await _end_game(GameEnding.Type.PERPETUAL_CHECK, true)
+			await _end_game(GameEnding.Type.PERPETUAL_CHECK, true, true)
 			return
 		GameReferee.Outcome.GOTE_WINS_BY_PERPETUAL_CHECK:
-			await _end_game(GameEnding.Type.PERPETUAL_CHECK, false)
+			await _end_game(GameEnding.Type.PERPETUAL_CHECK, false, true)
 			return
 		GameReferee.Outcome.CHECKMATE:
 			await _present_checkmate()
@@ -436,7 +437,7 @@ func _to_sente_win_rate(win_rate: float) -> float:
 func _on_search_completed(move: Dictionary) -> void:
 	# 投了かどうか
 	if move.is_empty():
-		await _end_game(GameEnding.Type.RESIGNATION, not settings.player_is_gote)
+		await _end_game(GameEnding.Type.RESIGNATION, not settings.player_is_gote, true)
 		is_ai_thinking = false
 		return
 
@@ -456,7 +457,7 @@ func _on_search_completed(move: Dictionary) -> void:
 	_finish_turn(record)
 
 
-func _end_game(ending: GameEnding.Type, is_sente_win: bool) -> void:
+func _end_game(ending: GameEnding.Type, is_sente_win: bool, pauses_before_result: bool = false) -> void:
 	engine_worker.stop()
 	_clear_hint()
 	move_history_panel.add_ending(game_state.move_count + 1, ending, is_sente_win)
@@ -465,6 +466,8 @@ func _end_game(ending: GameEnding.Type, is_sente_win: bool) -> void:
 	board.cancel_check_seal()
 	sente_turn_card.set_active(false)
 	gote_turn_card.set_active(false)
+	if pauses_before_result:
+		await _pause_before_result()
 	var last_move_text := ""
 	if ending == GameEnding.Type.CHECKMATE:
 		var history := game_state.move_history
@@ -481,6 +484,14 @@ func _present_checkmate() -> void:
 	_turn_card_of(game_state.is_gote_turn()).hide_status()
 	await board.play_checkmate_seal()
 	await get_tree().create_timer(CHECKMATE_VIEW_SEC).timeout
+	is_presenting_ending = false
+	_update_button_states()
+
+
+func _pause_before_result() -> void:
+	is_presenting_ending = true
+	_update_button_states()
+	await get_tree().create_timer(ENDING_PAUSE_SEC).timeout
 	is_presenting_ending = false
 	_update_button_states()
 

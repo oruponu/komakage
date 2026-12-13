@@ -565,21 +565,28 @@ func _check_resign_winners() -> void:
 		["game end: human resignation ends the game as a sente win when the human player is gote", [_sente_pawn()], {"opponent": 0, "player_is_gote": true}, true],
 		["game end: gote resignation ends the game as a sente win in two-player mode", [_sente_pawn()], {"opponent": 1}, true],
 	]
+	var ai_paused := true
+	var human_immediate := true
 	for c: Array in cases:
 		_write_game(c[1], c[2])
 		var main := await _start_main()
 		if main._is_ai_turn():
 			main.engine_worker.stop()
 			main._on_search_completed({})
+			ai_paused = ai_paused and not main.common_dialog.visible
+			await process_frame
 		else:
 			main._on_resign_button_pressed()
 			main.common_dialog._on_yes_pressed()
-		await process_frame
+			await process_frame
+			human_immediate = human_immediate and main.common_dialog.visible
 		await _wait_for_dialog(main)
 		_expect(c[0], main._ending.get("is_sente_win") == c[3])
 		main.common_dialog._on_yes_pressed()
 		await process_frame
 		await _finish_main(main)
+	_expect("game end: pauses before showing the AI resignation result", ai_paused)
+	_expect("game end: shows the human resignation result without a pause", human_immediate)
 
 
 func _check_sennichite_each_mode() -> void:
@@ -590,17 +597,23 @@ func _check_sennichite_each_mode() -> void:
 		["game end: a fourfold repetition ends the game as sennichite when the human player is gote", start_repeats, {"opponent": 0, "player_is_gote": true}, Vector2i(2, 1), Vector2i(1, 1)],
 		["game end: a fourfold repetition ends the game as sennichite in two-player mode", start_repeats, {"opponent": 1}, Vector2i(2, 1), Vector2i(1, 1)],
 	]
+	var paused := true
+	var saved_before_result := true
 	for c: Array in cases:
 		_write_game(c[1], c[2])
 		var main := await _start_main()
 		var from: Vector2i = c[3]
 		var to: Vector2i = c[4]
-		main._on_move_submitted(main.game_state.get_piece(from.x, from.y), to.x, to.y, PromotionMode.Type.FORCE_STAY)
+		await main._on_move_submitted(main.game_state.get_piece(from.x, from.y), to.x, to.y, PromotionMode.Type.FORCE_STAY)
+		paused = paused and not main.common_dialog.visible and main.is_presenting_ending and not main._turn_card_of(main.game_state.is_gote_turn()).status_label.visible
+		saved_before_result = saved_before_result and _read_save().get("ending", {}).get("type") == GameEnding.Type.SENNICHITE
 		await _wait_for_dialog(main)
 		_expect(c[0], main._ending.get("type") == GameEnding.Type.SENNICHITE)
 		main.common_dialog._on_yes_pressed()
 		await process_frame
 		await _finish_main(main)
+	_expect("game end: pauses before showing the sennichite result with the status line hidden", paused)
+	_expect("save: saves the sennichite ending before the pause", saved_before_result)
 
 
 func _check_restore_unflips() -> void:
