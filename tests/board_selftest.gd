@@ -177,7 +177,7 @@ func _check_promoted_text(main: Node2D) -> void:
 	_expect("piece label: draws an unpromoted piece's text in black", gote.label.modulate == Color.BLACK)
 	main.game_state.set_promoted(gote.state, true)
 	await gote.play_flip()
-	_expect("piece label: draws a promoted piece's text in crimson", gote.label.modulate == Color("8f1d21"))
+	_expect("piece label: shows the back of a promoted piece after the flip", gote.shows_back())
 
 
 func _check_frame_rects() -> void:

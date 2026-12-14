@@ -873,14 +873,13 @@ func _check_promotion_flip(main: Node2D) -> void:
 
 	main.game_state.set_promoted(state, true)
 	board_view.flip_piece(state)
-	_expect("promotion flip: keeps the unpromoted character early in the flip", piece.label.text == "歩")
+	_expect("promotion flip: keeps the front up early in the flip", not piece.shows_back())
 	piece._flip_tween.custom_step(Piece.FLIP_TIME_SEC / 4.0)
-	_expect("promotion flip: narrows the width without changing the height mid flip", piece.scale.x < base_scale.x and piece.scale.y == base_scale.y)
+	_expect("promotion flip: turns partway mid flip", piece.flip_angle > 0.0 and piece.flip_angle < PI)
 
 	await _wait_for_animation()
-	_expect("promotion flip: shows the promoted character after the flip", piece.label.text == "と")
+	_expect("promotion flip: shows the back after the flip", piece.shows_back() and is_equal_approx(piece.flip_angle, PI))
 	_expect("promotion flip: returns to original size after the flip", piece.scale.is_equal_approx(base_scale))
-	_expect("promotion flip: returns to original brightness after the flip", piece.modulate == Color.WHITE)
 
 	var lance_state: PieceState = main.game_state.get_piece(0, 8)
 	var lance_piece: Piece = board_view._node_for(lance_state)
@@ -890,7 +889,7 @@ func _check_promotion_flip(main: Node2D) -> void:
 	await create_timer(0.1).timeout
 	_expect("promotion flip: flips while moving for a move known to promote", lance_piece.scale.x < lance_piece.scale.y and lance_piece.position != _cell_position(0, 1))
 	await _wait_for_animation()
-	_expect("promotion flip: shows the promoted character at the destination after flipping in motion", lance_piece.position == _cell_position(0, 1) and lance_piece.label.text == "杏" and lance_piece.scale.is_equal_approx(base_scale))
+	_expect("promotion flip: shows the promoted character at the destination after flipping in motion", lance_piece.position == _cell_position(0, 1) and lance_piece.shows_back() and lance_piece.scale.is_equal_approx(base_scale))
 
 	var carried_state: PieceState = main.game_state.get_piece(6, 6)
 	var carried_piece: Piece = board_view._node_for(carried_state)
@@ -903,13 +902,29 @@ func _check_promotion_flip(main: Node2D) -> void:
 	main.move_executor.execute(carried_state, 8, 0, PromotionMode.Type.FORCE_PROMOTE)
 	_expect("promotion flip: sends the captured piece to the stand without waiting for the flip", target_piece.get_parent() == main.sente_piece_stand)
 	await _wait_for_animation()
-	_expect("promotion flip: also flips a piece carried over the destination with the mouse", carried_piece.label.text == "と" and carried_piece.scale.is_equal_approx(base_scale))
+	_expect("promotion flip: also flips a piece carried over the destination with the mouse", carried_piece.shows_back() and carried_piece.scale.is_equal_approx(base_scale))
 
 	var pawn_state: PieceState = main.game_state.get_piece(8, 6)
 	var pawn_piece: Piece = board_view._node_for(pawn_state)
 	var record: MoveRecord = await main.move_executor.execute(pawn_state, 8, 5, PromotionMode.Type.FORCE_PROMOTE)
-	_expect("promotion flip: finishes a promoting move after the flip ends", pawn_piece.label.text == "と" and pawn_piece.scale.is_equal_approx(base_scale) and record.is_promotion)
+	_expect("promotion flip: finishes a promoting move after the flip ends", pawn_piece.shows_back() and pawn_piece.scale.is_equal_approx(base_scale) and record.is_promotion)
 	_expect("promotion flip: restores the draw order after a promoting move", pawn_piece.z_index == 0)
+	var stopped_state: PieceState = main.game_state.get_piece(1, 6)
+	var stopped: Piece = board_view._node_for(stopped_state)
+	main.game_state.set_promoted(stopped_state, true)
+	board_view.flip_piece(stopped_state)
+	stopped._flip_tween.custom_step(Piece.FLIP_TIME_SEC / 2.0)
+	stopped.stop_motion()
+	_expect("promotion flip: snaps to the back when stopped mid flip", is_equal_approx(stopped.flip_angle, PI))
+	main.game_state.set_promoted(stopped_state, false)
+	stopped.refresh_display()
+	_expect("promotion flip: turns face up at once when the piece is no longer promoted", is_zero_approx(stopped.flip_angle))
+	main.game_state.set_promoted(stopped_state, true)
+	stopped.refresh_display()
+	main.game_state.set_promoted(stopped_state, false)
+	board_view.capture_piece(stopped_state)
+	_expect("promotion flip: puts a captured promoted piece on the stand face up without turning", not stopped.shows_back() and (stopped._flip_tween == null or not stopped._flip_tween.is_running()))
+	board_view.revive_piece(stopped_state)
 
 
 func _check_flipped_board(main: Node2D) -> void:

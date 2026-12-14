@@ -15,7 +15,6 @@ const DROP_SCALE = 1.25
 const DROP_LANDING_SCALE = 0.93
 const DROP_LIFT = (DROP_SCALE - 1.0) / (SELECTED_SCALE - 1.0)
 const FLIP_TIME_SEC = 0.3
-const FLIP_SHADE = Color(0.6, 0.6, 0.6)
 const SHADOW_TEXTURE: Texture2D = preload("res://assets/images/piece_shadow.png")
 const SHADOW_SCALE = Vector2(0.5, 0.5)
 const SHADOW_OFFSET = Vector2(2, 4)
@@ -77,9 +76,9 @@ var squash: float = 1.0:
 	set(value):
 		squash = value
 		_apply_motion()
-var flip_ratio: float = 1.0:
+var flip_angle: float = 0.0:
 	set(value):
-		flip_ratio = value
+		flip_angle = value
 		_apply_motion()
 var _base_scale := Vector2.ONE
 var _shadow: Sprite2D = null
@@ -185,8 +184,7 @@ func stop_motion() -> void:
 	is_in_flight = false
 	lift = 0.0
 	squash = 1.0
-	flip_ratio = 1.0
-	modulate = Color.WHITE
+	flip_angle = rest_flip_angle()
 	refresh_display()
 	if interrupted_landing:
 		landing_ended.emit()
@@ -224,15 +222,19 @@ func play_flip() -> void:
 
 
 func start_flip() -> Tween:
-	var half_time := FLIP_TIME_SEC / 2.0
+	var rest := rest_flip_angle()
 	var tween := create_tween()
 	_flip_tween = tween
-	tween.tween_property(self, "flip_ratio", 0.0, half_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	tween.parallel().tween_property(self, "modulate", FLIP_SHADE, half_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	tween.tween_callback(refresh_display)
-	tween.tween_property(self, "flip_ratio", 1.0, half_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tween.parallel().tween_property(self, "modulate", Color.WHITE, half_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self, "flip_angle", rest, FLIP_TIME_SEC).from(PI - rest).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	return tween
+
+
+func rest_flip_angle() -> float:
+	return PI if state != null and state.is_promoted else 0.0
+
+
+func shows_back() -> bool:
+	return cos(flip_angle) < 0.0
 
 
 func refresh_display(snaps_rotation: bool = true) -> void:
@@ -240,18 +242,8 @@ func refresh_display(snaps_rotation: bool = true) -> void:
 		label.text = "？"
 		return
 
-	var data: Dictionary = PIECE_DATA[state.piece_type]
-	var display_text: String = data.get("default", "？")
-	if state.is_promoted and data.has("promoted"):
-		display_text = data["promoted"]
-	elif state.is_gote and data.has("gote"):
-		display_text = data["gote"]
-	label.text = display_text
-
-	if state.is_promoted:
-		label.modulate = PROMOTED_TEXT_COLOR
-	else:
-		label.modulate = Color.BLACK
+	if _flip_tween == null or not _flip_tween.is_running():
+		flip_angle = rest_flip_angle()
 
 	if snaps_rotation:
 		rotation_degrees = facing_degrees()
@@ -273,6 +265,10 @@ func _apply_motion() -> void:
 
 	var current_scale := _base_scale * lerpf(1.0, SELECTED_SCALE, lift) * squash
 	scale = current_scale
-	scale.x *= flip_ratio
+	scale.x *= absf(cos(flip_angle))
+	if state != null and PIECE_DATA.has(state.piece_type):
+		var back := shows_back()
+		label.text = face_text(state, back)
+		label.modulate = PROMOTED_TEXT_COLOR if back else Color.BLACK
 	_shadow.position = SHADOW_OFFSET.lerp(HELD_SHADOW_OFFSET, lift).rotated(-rotation) / current_scale
 	_shadow.modulate = SHADOW_COLOR.lerp(HELD_SHADOW_COLOR, lift)

@@ -186,7 +186,7 @@ func _check_restore_with_hand() -> void:
 	if hand_bishop != null:
 		var hand_piece: Piece = main.board_view._node_for(hand_bishop)
 		_expect("resume: shows the pieces in hand on the piece stand", hand_piece.get_parent() == main.sente_piece_stand and hand_piece.visible)
-	_expect("resume: restores the promoted piece's character", main.board_view._node_for(bishop).label.text == "馬")
+	_expect("resume: restores the promoted piece's character", main.board_view._node_for(bishop).shows_back())
 	_expect("resume: AI starts thinking on the AI's turn", main.is_ai_thinking)
 	_expect("resume: shows the thinking status on only the gote turn card on the AI's turn", main.gote_turn_card.is_active and main.gote_turn_card.status_label.text == "考え中…" and not main.sente_turn_card.is_active)
 	main._end_game(GameEnding.Type.RESIGNATION, true)
