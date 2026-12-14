@@ -258,6 +258,15 @@ func refresh_display(snaps_rotation: bool = true) -> void:
 	_apply_motion()
 
 
+static func face_text(state: PieceState, back: bool) -> String:
+	var data: Dictionary = PIECE_DATA.get(state.piece_type, {})
+	if back:
+		return data.get("promoted", "")
+	if state.is_gote and data.has("gote"):
+		return data["gote"]
+	return data.get("default", "？")
+
+
 func _apply_motion() -> void:
 	if _shadow == null:
 		return

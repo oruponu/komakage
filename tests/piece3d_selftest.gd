@@ -1,0 +1,66 @@
+extends SceneTree
+
+
+var _failures := 0
+
+
+func _initialize() -> void:
+	var aabb := PieceMesh.get_mesh().get_aabb()
+	_expect("piece mesh: spans the outline of the piece image", absf(aabb.size.x - 126.0) < 1.0 and absf(aabb.size.z - 127.0) < 1.0)
+	_expect("piece mesh: has the given thickness", is_equal_approx(aabb.size.y, PieceMesh.THICKNESS))
+	_expect("piece mesh: returns the same mesh every time", PieceMesh.get_mesh() == PieceMesh.get_mesh())
+	_expect("piece mesh: has a wood face surface and a side surface", PieceMesh.get_mesh().get_surface_count() == 2)
+
+	var body := PieceBody.new()
+	root.add_child(body)
+	body.set_state(PieceState.new(PieceState.Type.PAWN))
+	_expect("piece body: shows the default character on the front and the promoted one on the back", body.front_label.text == "歩" and body.back_label.text == "と")
+	_expect("piece body: draws the front in black and the back in crimson", body.front_label.modulate == Color.BLACK and body.back_label.modulate == Piece.PROMOTED_TEXT_COLOR)
+	var gote_king := PieceState.new(PieceState.Type.KING)
+	gote_king.is_gote = true
+	body.set_state(gote_king)
+	_expect("piece body: shows the gote king character and leaves the back blank", body.front_label.text == "王" and body.back_label.text == "")
+	_expect("piece body: lays the front character on the top face and the back one under the bottom face", body.front_label.position.y > PieceMesh.THICKNESS / 2.0 and body.back_label.position.y < -PieceMesh.THICKNESS / 2.0)
+	_expect("piece body: draws characters without an outline", body.front_label.outline_size == 0 and body.back_label.outline_size == 0)
+	body.set_render_layer(2)
+	_expect("piece body: puts the mesh and both characters on the given render layer", body.get_child(0).layers == 2 and body.front_label.layers == 2 and body.back_label.layers == 2)
+
+	var rest := PieceBody.body_transform(Transform2D(0.0, Vector2(0.5, 0.5), 0.0, Vector2(100, 200)), 0.0, 0.0)
+	_expect("piece body: sits on the floor at the canvas position", rest.origin.is_equal_approx(Vector3(100, 0.5 * PieceMesh.THICKNESS / 2.0, 200)))
+	_expect("piece body: copies the canvas scale", rest.basis.y.is_equal_approx(Vector3(0, 0.5, 0)))
+	var turned := PieceBody.body_transform(Transform2D(PI, Vector2(0.5, 0.5), 0.0, Vector2.ZERO), 0.0, 0.0)
+	_expect("piece body: turns around the vertical axis with the canvas rotation", turned.basis.x.is_equal_approx(Vector3(-0.5, 0, 0)) and turned.basis.z.is_equal_approx(Vector3(0, 0, -0.5)))
+	var flipped := PieceBody.body_transform(Transform2D(0.0, Vector2(0.5, 0.5), 0.0, Vector2.ZERO), 0.0, PI)
+	_expect("piece body: shows the back after a half turn and rests on the floor again", flipped.basis.y.y < 0.0 and is_equal_approx(flipped.origin.y, 0.5 * PieceMesh.THICKNESS / 2.0))
+	var half := PieceBody.body_transform(Transform2D(0.0, Vector2(0.5, 0.5), 0.0, Vector2.ZERO), 0.0, PI / 2.0)
+	_expect("piece body: rises mid flip so the edge stays above the floor", is_equal_approx(half.origin.y, 0.5 * PieceMesh.HALF_WIDTH))
+	var lowest := INF
+	for angle: float in [PI / 12.0, PI / 6.0, PI / 4.0, PI / 3.0, 5.0 * PI / 12.0, 2.0 * PI / 3.0, 5.0 * PI / 6.0]:
+		var t := PieceBody.body_transform(Transform2D(0.0, Vector2(0.5, 0.5), 0.0, Vector2.ZERO), 0.0, angle)
+		for surface in PieceMesh.get_mesh().get_surface_count():
+			for vertex: Vector3 in PieceMesh.get_mesh().surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+				lowest = minf(lowest, (t * vertex).y)
+	_expect("piece body: keeps every vertex above the floor at any flip angle", lowest >= -0.001)
+	var lifted := PieceBody.body_transform(Transform2D(0.0, Vector2(0.5, 0.5), 0.0, Vector2.ZERO), 1.0, 0.0)
+	_expect("piece body: rises by the lift height when lifted", is_equal_approx(lifted.origin.y - rest.origin.y, PieceBody.LIFT_HEIGHT))
+
+	var light_parent := Node3D.new()
+	var light := PieceLighting.add_light(light_parent)
+	_expect("piece lighting: shines from the upper left toward the lower right", (-light.basis.z).is_equal_approx(PieceLighting.LIGHT_DIRECTION.normalized()))
+	_expect("piece lighting: lights the shadow side with ambient light", is_equal_approx(PieceLighting.create_environment().ambient_light_energy, PieceLighting.AMBIENT_ENERGY))
+
+	light_parent.free()
+	body.queue_free()
+	for i in 3:
+		await process_frame
+
+	print("== piece3d_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
+	quit(1 if _failures > 0 else 0)
+
+
+func _expect(label: String, condition: bool) -> void:
+	if condition:
+		print("PASS: ", label)
+	else:
+		_failures += 1
+		print("FAIL: ", label)
