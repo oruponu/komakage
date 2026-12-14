@@ -30,6 +30,7 @@ func _initialize() -> void:
 	_check_history(main)
 	_check_wide(main, snapshot)
 	_check_flipped_layout(main, snapshot)
+	_check_piece_world(main)
 	_check_restore(main, snapshot)
 
 	main.queue_free()
@@ -233,6 +234,20 @@ func _board_center(main: Node2D) -> Vector2:
 func _light_center(main: Node2D) -> Vector2:
 	var light: GradientTexture2D = main.background._light.texture
 	return light.fill_from * main.background._light.size
+
+
+func _check_piece_world(main: Node2D) -> void:
+	main.layout.apply(true, Vector2(720, 1280))
+	var world: PieceWorld = main.get_tree().get_first_node_in_group(PieceWorld.GROUP)
+	var covered := Vector2(world.resting_viewport.size) * world.resting_sprite.scale
+	_expect("piece world: fit covers the visible portrait area", world.resting_sprite.position == Vector2.ZERO and covered.x >= 720.0 and is_equal_approx(covered.y, 1280.0))
+	for args: Array in [[true, Vector2(720, 1558.3)], [false, Vector2(1733.7, 900)]]:
+		main.layout.apply(args[0], args[1])
+		world.sync()
+		var corner: Piece = main.board_view._node_for(main.game_state.get_piece(0, 8))
+		var camera: Camera3D = world.resting_viewport.get_camera_3d()
+		var projected := world.resting_sprite.position + camera.unproject_position(world.body_for(corner).position) * world.resting_sprite.scale
+		_expect("piece world: projects a corner piece onto its canvas position at a fractional scale", projected.distance_to(corner.global_position) < 0.01)
 
 
 func _check_background(main: Node2D) -> void:

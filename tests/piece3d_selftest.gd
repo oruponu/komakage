@@ -54,8 +54,63 @@ func _initialize() -> void:
 	for i in 3:
 		await process_frame
 
+	root.get_node("GameConfig").save_path = ""
+	var scene: PackedScene = load("res://scenes/main/main.tscn")
+	var main: Node2D = scene.instantiate()
+	root.add_child(main)
+	await process_frame
+	_check_world(main)
+	main.queue_free()
+	for i in 10:
+		await process_frame
+
 	print("== piece3d_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
 	quit(1 if _failures > 0 else 0)
+
+
+func _check_world(main: Node2D) -> void:
+	var world: PieceWorld = main.get_tree().get_first_node_in_group(PieceWorld.GROUP)
+	_expect("piece world: lights held pieces like resting pieces", (world._light.layers & PieceWorld.RESTING_LAYER) != 0 and (world._light.layers & PieceWorld.RAISED_LAYER) != 0)
+	var state: PieceState = main.game_state.get_piece(2, 6)
+	var piece: Piece = main.board_view._node_for(state)
+	world.sync()
+	var body := world.body_for(piece)
+	_expect("piece world: places the body at the piece's canvas position", Vector2(body.position.x, body.position.z).is_equal_approx(piece.global_position))
+	_expect("piece world: draws a resting piece on the resting layer", body.get_child(0).layers == PieceWorld.RESTING_LAYER)
+	var gote: Piece = main.board_view._node_for(main.game_state.get_piece(4, 2))
+	world.sync()
+	_expect("piece world: turns a gote body around", world.body_for(gote).basis.x.x < 0.0)
+	world.sync()
+	_expect("piece world: stops redrawing when nothing moves", world.resting_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED and world.raised_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED and not world.raised_sprite.visible)
+	piece.set_held(true, false)
+	piece._lift_tween.custom_step(1.0)
+	world.sync()
+	_expect("piece world: moves a held piece to the raised layer and redraws both layers", body.get_child(0).layers == PieceWorld.RAISED_LAYER and world.resting_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE and world.raised_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE and world.raised_sprite.visible)
+	_expect("piece world: scales a held body up like the piece", is_equal_approx(body.basis.y.length(), piece.get_global_transform().get_scale().y))
+	world.sync()
+	piece.position += Vector2(5, 0)
+	world.sync()
+	_expect("piece world: redraws only the raised layer while a held piece moves", world.raised_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE and world.resting_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+	world.sync()
+	_expect("piece world: redraws a changed layer once more on the next sync", world.raised_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE and world.resting_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+	world.sync()
+	_expect("piece world: stops redrawing a layer one sync after its last change", world.raised_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+	piece.position -= Vector2(5, 0)
+	piece.set_held(false, false)
+	piece._lift_tween.custom_step(1.0)
+	world.sync()
+	_expect("piece world: hides the raised layer once its last piece lands", not world.raised_sprite.visible)
+	piece.visible = false
+	world.sync()
+	_expect("piece world: hides the body of a hidden piece", not body.visible)
+	piece.visible = true
+	world.sync()
+	world.sync()
+	piece.queue_free()
+	world.sync()
+	_expect("piece world: frees the body of a freed piece and redraws its layer", not is_instance_valid(body) and world.resting_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE)
+	_expect("piece world: sizes a layer to the window pixels", PieceWorld.layer_pixel_size(Vector2(1600, 900), Vector2i(2400, 1350), 1.0) == Vector2i(2400, 1350))
+	_expect("piece world: caps a layer at twice the device scale", PieceWorld.layer_pixel_size(Vector2(720, 1558), Vector2i(2160, 4674), 3.0) == Vector2i(1440, 3116))
 
 
 func _expect(label: String, condition: bool) -> void:

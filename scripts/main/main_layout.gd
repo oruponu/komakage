@@ -38,6 +38,7 @@ var _history_button: Button
 var _history_backdrop: ColorRect
 var _common_dialog: CommonDialog
 var _background: Background
+var _piece_world: PieceWorld
 
 var _landscape: Dictionary = {}
 var _last_window_size := Vector2i.ZERO
@@ -58,7 +59,8 @@ func _init(
 	history_button: Button,
 	history_backdrop: ColorRect,
 	common_dialog: CommonDialog,
-	background: Background
+	background: Background,
+	piece_world: PieceWorld
 ) -> void:
 	_root = root
 	_board = board
@@ -74,6 +76,7 @@ func _init(
 	_history_backdrop = history_backdrop
 	_common_dialog = common_dialog
 	_background = background
+	_piece_world = piece_world
 
 	_landscape = {
 		"board": board.position,
@@ -134,6 +137,7 @@ func apply(portrait: bool, visible_size: Vector2) -> void:
 	else:
 		_apply_landscape(visible_size)
 	_background.fit(visible_size, _board.position + Vector2.ONE * GameConfig.GRID_SIZE * GameConfig.BOARD_COLS / 2.0)
+	_piece_world.fit(visible_size)
 
 	if changed:
 		layout_changed.emit(portrait)

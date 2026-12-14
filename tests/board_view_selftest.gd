@@ -887,7 +887,7 @@ func _check_promotion_flip(main: Node2D) -> void:
 	board_view.place_piece(lance_state)
 	main.move_executor.execute(lance_state, 0, 1, PromotionMode.Type.FORCE_PROMOTE)
 	await create_timer(0.1).timeout
-	_expect("promotion flip: flips while moving for a move known to promote", lance_piece.scale.x < lance_piece.scale.y and lance_piece.position != _cell_position(0, 1))
+	_expect("promotion flip: flips while moving for a move known to promote", lance_piece.flip_angle > 0.0 and lance_piece.flip_angle < PI and lance_piece.position != _cell_position(0, 1))
 	await _wait_for_animation()
 	_expect("promotion flip: shows the promoted character at the destination after flipping in motion", lance_piece.position == _cell_position(0, 1) and lance_piece.shows_back() and lance_piece.scale.is_equal_approx(base_scale))
 

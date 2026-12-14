@@ -35,6 +35,7 @@ var game_referee: GameReferee
 var game_dialogs: GameDialogs
 var layout: MainLayout
 var background: Background
+var piece_world: PieceWorld
 var is_game_active: bool = false
 var is_ai_thinking: bool = false
 var is_piece_moving: bool = false
@@ -48,6 +49,9 @@ var _shogi_engine: ShogiEngine = ShogiEngine.new()
 
 
 func _ready() -> void:
+	piece_world = PieceWorld.new()
+	add_child(piece_world)
+
 	new_game_button.pressed.connect(_on_new_game_button_pressed)
 	undo_button.pressed.connect(_on_undo_button_pressed)
 	hint_button.pressed.connect(_on_hint_button_pressed)
@@ -94,7 +98,8 @@ func _ready() -> void:
 		history_button,
 		history_backdrop,
 		common_dialog,
-		background
+		background,
+		piece_world
 	)
 	layout.layout_changed.connect(_on_layout_changed)
 	_apply_theme()

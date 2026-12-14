@@ -153,9 +153,6 @@ func _check_piece_shadow(main: Node2D) -> void:
 	var sente: Piece = main.board_view._node_for(main.game_state.get_piece(2, 6))
 	var gote: Piece = main.board_view._node_for(main.game_state.get_piece(4, 2))
 	_expect("piece shadow: draws below the piece image", sente._shadow.get_index() == 0)
-	var sprite: Sprite2D = sente.get_node("Sprite2D")
-	_expect("piece: samples the piece image with linear filtering and mipmaps", sprite.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
-	_expect("piece: keeps the default filter for the character and the shadow", sente.label.texture_filter == CanvasItem.TEXTURE_FILTER_PARENT_NODE and sente._shadow.texture_filter == CanvasItem.TEXTURE_FILTER_PARENT_NODE)
 	_expect("piece shadow: offsets a sente piece's shadow by (2, 4) toward the lower right", _shadow_offset(sente).is_equal_approx(Vector2(2, 4)))
 	_expect("piece shadow: offsets a gote piece's shadow by (2, 4) toward the lower right too", _shadow_offset(gote).is_equal_approx(Vector2(2, 4)))
 	_expect("piece shadow: tints the white image with translucent dark brown", sente._shadow.modulate == Color("2a180866"))
@@ -174,7 +171,7 @@ func _check_piece_shadow(main: Node2D) -> void:
 
 func _check_promoted_text(main: Node2D) -> void:
 	var gote: Piece = main.board_view._node_for(main.game_state.get_piece(2, 2))
-	_expect("piece label: draws an unpromoted piece's text in black", gote.label.modulate == Color.BLACK)
+	_expect("piece label: shows the front of an unpromoted piece", not gote.shows_back())
 	main.game_state.set_promoted(gote.state, true)
 	await gote.play_flip()
 	_expect("piece label: shows the back of a promoted piece after the flip", gote.shows_back())

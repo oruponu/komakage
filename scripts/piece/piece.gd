@@ -57,9 +57,6 @@ const PIECE_DATA = {
 }
 
 
-@onready var label: Label = $Label
-
-
 var state: PieceState = null
 var is_held: bool = false
 var follows_mouse: bool = false
@@ -98,6 +95,9 @@ func _ready() -> void:
 	add_child(_shadow)
 	move_child(_shadow, 0)
 	_apply_motion()
+	var world := get_tree().get_first_node_in_group(PieceWorld.GROUP) as PieceWorld
+	if world != null:
+		world.track(self)
 
 
 func _process(_delta: float) -> void:
@@ -239,7 +239,6 @@ func shows_back() -> bool:
 
 func refresh_display(snaps_rotation: bool = true) -> void:
 	if state == null or not PIECE_DATA.has(state.piece_type):
-		label.text = "？"
 		return
 
 	if _flip_tween == null or not _flip_tween.is_running():
@@ -265,10 +264,5 @@ func _apply_motion() -> void:
 
 	var current_scale := _base_scale * lerpf(1.0, SELECTED_SCALE, lift) * squash
 	scale = current_scale
-	scale.x *= absf(cos(flip_angle))
-	if state != null and PIECE_DATA.has(state.piece_type):
-		var back := shows_back()
-		label.text = face_text(state, back)
-		label.modulate = PROMOTED_TEXT_COLOR if back else Color.BLACK
 	_shadow.position = SHADOW_OFFSET.lerp(HELD_SHADOW_OFFSET, lift).rotated(-rotation) / current_scale
 	_shadow.modulate = SHADOW_COLOR.lerp(HELD_SHADOW_COLOR, lift)
