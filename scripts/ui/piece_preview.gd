@@ -25,7 +25,7 @@ func _ready() -> void:
 	var viewport := SubViewport.new()
 	viewport.own_world_3d = true
 	viewport.transparent_bg = true
-	viewport.msaa_3d = Viewport.MSAA_4X
+	viewport.msaa_3d = PieceWorld.MSAA
 	viewport.size = Vector2i(pixels, pixels)
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(viewport)
