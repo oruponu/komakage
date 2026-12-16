@@ -6,21 +6,28 @@ extends Node2D
 const GROUP = "piece_world"
 const RESTING_LAYER = 1
 const RAISED_LAYER = 2
+const SHADOW_LAYER = 4
 const RESTING_Z_INDEX = 1
 const RAISED_Z_INDEX = 11
 const MAX_DEVICE_SCALE = 2.0
 const MSAA = Viewport.MSAA_4X
 const CAMERA_HEIGHT = 1000.0
+const USES_3D_SHADOW = true
 
 
 var resting_viewport: SubViewport
 var raised_viewport: SubViewport
 var resting_sprite: Sprite2D
 var raised_sprite: Sprite2D
+var shadow_viewport: SubViewport
+var shadow_sprite: Sprite2D
+var shadow_catcher: MeshInstance3D
 var _resting_camera: Camera3D
 var _raised_camera: Camera3D
+var _shadow_camera: Camera3D
 var _root_3d: Node3D
 var _light: DirectionalLight3D
+var _shadow_light: DirectionalLight3D
 var _bodies: Dictionary = {}
 var _body_layers: Dictionary = {}
 var _dirty_layers: int = 0
@@ -42,9 +49,34 @@ func _init() -> void:
 	_resting_camera = _create_camera(resting_viewport, RESTING_LAYER)
 	_raised_camera = _create_camera(raised_viewport, RAISED_LAYER)
 
+	if USES_3D_SHADOW:
+		_add_shadow_layer(world)
 	resting_sprite = _create_sprite(resting_viewport, RESTING_Z_INDEX)
 	raised_sprite = _create_sprite(raised_viewport, RAISED_Z_INDEX)
 	raised_sprite.visible = false
+
+
+func _add_shadow_layer(world: World3D) -> void:
+	shadow_viewport = _create_viewport(world)
+	shadow_viewport.transparent_bg = false
+	shadow_viewport.msaa_3d = Viewport.MSAA_DISABLED
+
+	_shadow_light = PieceLighting.add_shadow_light(_root_3d, CAMERA_HEIGHT)
+	_shadow_light.layers = SHADOW_LAYER
+	_shadow_light.light_cull_mask = SHADOW_LAYER
+
+	shadow_catcher = MeshInstance3D.new()
+	shadow_catcher.mesh = PlaneMesh.new()
+	shadow_catcher.material_override = PieceLighting.create_shadow_catcher_material()
+	shadow_catcher.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shadow_catcher.layers = SHADOW_LAYER
+	_root_3d.add_child(shadow_catcher)
+
+	_shadow_camera = _create_camera(shadow_viewport, SHADOW_LAYER)
+	shadow_sprite = _create_sprite(shadow_viewport, RESTING_Z_INDEX)
+	var material := CanvasItemMaterial.new()
+	material.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
+	shadow_sprite.material = material
 
 
 func _ready() -> void:
@@ -90,9 +122,13 @@ func sync() -> void:
 		if layer == RAISED_LAYER and body.visible:
 			raised_shown = true
 
+	if USES_3D_SHADOW and _dirty_layers != 0:
+		_dirty_layers |= SHADOW_LAYER
 	var redraw := _dirty_layers | _trailing_layers
 	resting_viewport.render_target_update_mode = _update_mode((redraw & RESTING_LAYER) != 0)
 	raised_viewport.render_target_update_mode = _update_mode((redraw & RAISED_LAYER) != 0)
+	if USES_3D_SHADOW:
+		shadow_viewport.render_target_update_mode = _update_mode((redraw & SHADOW_LAYER) != 0)
 	_trailing_layers = _dirty_layers
 	_dirty_layers = 0
 	raised_sprite.visible = raised_shown
@@ -128,13 +164,22 @@ func _sync_body(piece: Piece, body: PieceBody, last_layer: int) -> int:
 func fit(visible_size: Vector2) -> void:
 	var size := layer_pixel_size(visible_size, get_tree().root.size, DisplayServer.screen_get_scale())
 	var k := visible_size.y / size.y
-	for viewport: SubViewport in [resting_viewport, raised_viewport]:
+	var viewports: Array[SubViewport] = [resting_viewport, raised_viewport]
+	var cameras: Array[Camera3D] = [_resting_camera, _raised_camera]
+	var sprites: Array[Sprite2D] = [resting_sprite, raised_sprite]
+	if USES_3D_SHADOW:
+		viewports.append(shadow_viewport)
+		cameras.append(_shadow_camera)
+		sprites.append(shadow_sprite)
+		(shadow_catcher.mesh as PlaneMesh).size = Vector2(size.x + 2, size.y + 2) * k
+		shadow_catcher.position = Vector3(size.x * k / 2.0, 0.0, visible_size.y / 2.0)
+	for viewport in viewports:
 		viewport.size = size
-	for camera: Camera3D in [_resting_camera, _raised_camera]:
+	for camera in cameras:
 		camera.size = visible_size.y
 		camera.position = Vector3(size.x * k / 2.0, CAMERA_HEIGHT, visible_size.y / 2.0)
 		camera.force_update_transform()
-	for sprite: Sprite2D in [resting_sprite, raised_sprite]:
+	for sprite in sprites:
 		sprite.position = Vector2.ZERO
 		sprite.scale = Vector2(k, k)
 	_dirty_layers |= RESTING_LAYER | RAISED_LAYER

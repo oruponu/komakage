@@ -11,6 +11,7 @@ const LABEL_GAP = 0.5
 var front_label: Label3D
 var back_label: Label3D
 var _mesh_instance: MeshInstance3D
+var _shadow_caster: MeshInstance3D
 
 
 func _init() -> void:
@@ -23,6 +24,13 @@ func _init() -> void:
 	var flip := Basis(Vector3.BACK, PI)
 	front_label = _create_label(Transform3D(front_basis, front_origin))
 	back_label = _create_label(Transform3D(flip * front_basis, flip * front_origin))
+
+	if PieceWorld.USES_3D_SHADOW:
+		_shadow_caster = MeshInstance3D.new()
+		_shadow_caster.mesh = _mesh_instance.mesh
+		_shadow_caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		_shadow_caster.layers = PieceWorld.SHADOW_LAYER
+		add_child(_shadow_caster)
 
 
 func set_state(state: PieceState) -> void:

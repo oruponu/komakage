@@ -92,6 +92,7 @@ func _ready() -> void:
 	_shadow = Sprite2D.new()
 	_shadow.texture = SHADOW_TEXTURE
 	_shadow.scale = SHADOW_SCALE
+	_shadow.visible = not PieceWorld.USES_3D_SHADOW
 	add_child(_shadow)
 	move_child(_shadow, 0)
 	_apply_motion()
