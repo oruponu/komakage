@@ -49,9 +49,9 @@ func _spawn_piece_for(state: PieceState) -> void:
 		return
 
 	var piece: Piece = _piece_scene.instantiate()
-	_board.add_child(piece)
 	piece.state = state
 	piece.is_board_flipped = _board.is_flipped
+	_board.add_child(piece)
 	piece.refresh_display()
 	piece.position = _board.cell_to_position(state.current_col, state.current_row)
 	_register(state, piece)

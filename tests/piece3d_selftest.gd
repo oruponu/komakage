@@ -82,6 +82,9 @@ func _initialize() -> void:
 
 func _check_world(main: Node2D) -> void:
 	var world: PieceWorld = main.get_tree().get_first_node_in_group(PieceWorld.GROUP)
+	main.board_view.rebuild()
+	var rebuilt: Piece = main.board_view._node_for(main.game_state.get_piece(2, 6))
+	_expect("piece world: shows the character of a rebuilt piece before the first sync", world.body_for(rebuilt).front_label.text == "歩")
 	_expect("piece world: lights held pieces like resting pieces", (world._light.layers & PieceWorld.RESTING_LAYER) != 0 and (world._light.layers & PieceWorld.RAISED_LAYER) != 0)
 	var state: PieceState = main.game_state.get_piece(2, 6)
 	var piece: Piece = main.board_view._node_for(state)
