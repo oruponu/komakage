@@ -9,6 +9,7 @@ const AMBIENT_ENERGY = 0.45
 const SHADOW_LIGHT_ENERGY = 1.0
 const SHADOW_TINT = Color(0.67, 0.64, 0.62)
 const SHADOW_DEPTH_MARGIN = 100.0
+const SHADOW_MAP_SIZE = 2048
 
 
 static func add_light(parent: Node3D) -> DirectionalLight3D:
@@ -28,6 +29,7 @@ static func create_environment() -> Environment:
 
 
 static func add_shadow_light(parent: Node3D, camera_height: float) -> DirectionalLight3D:
+	RenderingServer.directional_shadow_atlas_set_size(SHADOW_MAP_SIZE, true)
 	var light := add_light(parent)
 	light.light_energy = SHADOW_LIGHT_ENERGY
 	light.shadow_enabled = true

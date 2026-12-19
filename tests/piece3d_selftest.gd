@@ -94,7 +94,9 @@ func _check_world(main: Node2D) -> void:
 		_expect("piece world: keeps the shadow catcher out of the shadows it catches", world.shadow_catcher.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		var plane: PlaneMesh = world.shadow_catcher.mesh
 		var covered := Vector2(world.shadow_viewport.size) * world.shadow_sprite.scale
-		_expect("piece world: fit spreads the shadow catcher over the visible area", world.shadow_sprite.position == Vector2.ZERO and Vector2(world.shadow_catcher.position.x, world.shadow_catcher.position.z).is_equal_approx(Vector2(shadow_camera.position.x, shadow_camera.position.z)) and plane.size.x >= covered.x and plane.size.y >= covered.y and covered.is_equal_approx(Vector2(world.resting_viewport.size) * world.resting_sprite.scale))
+		var resting_covered := Vector2(world.resting_viewport.size) * world.resting_sprite.scale
+		_expect("piece world: fit spreads the shadow catcher over the visible area", world.shadow_sprite.position == Vector2.ZERO and Vector2(world.shadow_catcher.position.x, world.shadow_catcher.position.z).is_equal_approx(Vector2(shadow_camera.position.x, shadow_camera.position.z)) and plane.size.x >= covered.x and plane.size.y >= covered.y and is_equal_approx(covered.y, resting_covered.y) and covered.x >= resting_covered.x - 0.01 and covered.x < resting_covered.x + world.shadow_sprite.scale.x)
+		_expect("piece world: draws the shadow layer at a lower resolution", world.shadow_viewport.size == PieceWorld.shadow_layer_pixel_size(world.resting_viewport.size) and world.shadow_viewport.size.y < world.resting_viewport.size.y)
 		_expect("piece world: stops redrawing the shadow layer when nothing moves", world.shadow_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
 	else:
 		_expect("piece world: keeps the 2D shadow when 3D shadows are off", world.shadow_viewport == null and world.shadow_catcher == null and not world._light.shadow_enabled and piece._shadow.visible)
@@ -134,6 +136,7 @@ func _check_world(main: Node2D) -> void:
 	_expect("piece world: frees the body of a freed piece and redraws its layer", not is_instance_valid(body) and world.resting_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE)
 	_expect("piece world: sizes a layer to the window pixels", PieceWorld.layer_pixel_size(Vector2(1600, 900), Vector2i(2400, 1350), 1.0) == Vector2i(2400, 1350))
 	_expect("piece world: caps a layer at twice the device scale", PieceWorld.layer_pixel_size(Vector2(720, 1558), Vector2i(2160, 4674), 3.0) == Vector2i(1440, 3116))
+	_expect("piece world: keeps an odd-sized layer covered by the shadow layer", PieceWorld.shadow_layer_pixel_size(Vector2i(1602, 901)) == Vector2i(802, 451))
 
 
 func _expect(label: String, condition: bool) -> void:

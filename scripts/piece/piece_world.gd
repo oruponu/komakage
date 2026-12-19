@@ -13,6 +13,7 @@ const MAX_DEVICE_SCALE = 2.0
 const MSAA = Viewport.MSAA_4X
 const CAMERA_HEIGHT = 1000.0
 const USES_3D_SHADOW = true
+const SHADOW_LAYER_SCALE = 0.5
 
 
 var resting_viewport: SubViewport
@@ -163,32 +164,36 @@ func _sync_body(piece: Piece, body: PieceBody, last_layer: int) -> int:
 
 func fit(visible_size: Vector2) -> void:
 	var size := layer_pixel_size(visible_size, get_tree().root.size, DisplayServer.screen_get_scale())
-	var k := visible_size.y / size.y
-	var viewports: Array[SubViewport] = [resting_viewport, raised_viewport]
-	var cameras: Array[Camera3D] = [_resting_camera, _raised_camera]
-	var sprites: Array[Sprite2D] = [resting_sprite, raised_sprite]
+	_fit_layer(resting_viewport, _resting_camera, resting_sprite, size, visible_size)
+	_fit_layer(raised_viewport, _raised_camera, raised_sprite, size, visible_size)
 	if USES_3D_SHADOW:
-		viewports.append(shadow_viewport)
-		cameras.append(_shadow_camera)
-		sprites.append(shadow_sprite)
-		(shadow_catcher.mesh as PlaneMesh).size = Vector2(size.x + 2, size.y + 2) * k
-		shadow_catcher.position = Vector3(size.x * k / 2.0, 0.0, visible_size.y / 2.0)
-	for viewport in viewports:
-		viewport.size = size
-	for camera in cameras:
-		camera.size = visible_size.y
-		camera.position = Vector3(size.x * k / 2.0, CAMERA_HEIGHT, visible_size.y / 2.0)
-		camera.force_update_transform()
-	for sprite in sprites:
-		sprite.position = Vector2.ZERO
-		sprite.scale = Vector2(k, k)
+		var shadow_size := shadow_layer_pixel_size(size)
+		_fit_layer(shadow_viewport, _shadow_camera, shadow_sprite, shadow_size, visible_size)
+		var k := visible_size.y / shadow_size.y
+		(shadow_catcher.mesh as PlaneMesh).size = Vector2(shadow_size.x + 2, shadow_size.y + 2) * k
+		shadow_catcher.position = Vector3(shadow_size.x * k / 2.0, 0.0, visible_size.y / 2.0)
 	_dirty_layers |= RESTING_LAYER | RAISED_LAYER
+
+
+func _fit_layer(viewport: SubViewport, camera: Camera3D, sprite: Sprite2D, size: Vector2i, visible_size: Vector2) -> void:
+	var k := visible_size.y / size.y
+	viewport.size = size
+	camera.size = visible_size.y
+	camera.position = Vector3(size.x * k / 2.0, CAMERA_HEIGHT, visible_size.y / 2.0)
+	camera.force_update_transform()
+	sprite.position = Vector2.ZERO
+	sprite.scale = Vector2(k, k)
 
 
 static func layer_pixel_size(visible_size: Vector2, window_size: Vector2i, device_scale: float) -> Vector2i:
 	var pixel_scale := window_size.x / visible_size.x * minf(1.0, MAX_DEVICE_SCALE / maxf(device_scale, 1.0))
 	var height := ceilf(visible_size.y * pixel_scale)
 	return Vector2i(int(ceilf(height * visible_size.x / visible_size.y)), int(height))
+
+
+static func shadow_layer_pixel_size(layer_size: Vector2i) -> Vector2i:
+	var height := ceili(layer_size.y * SHADOW_LAYER_SCALE)
+	return Vector2i(ceili(float(height) * layer_size.x / layer_size.y), height)
 
 
 func _update_mode(redraws: bool) -> SubViewport.UpdateMode:
