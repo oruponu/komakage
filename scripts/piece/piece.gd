@@ -15,12 +15,6 @@ const DROP_SCALE = 1.25
 const DROP_LANDING_SCALE = 0.93
 const DROP_LIFT = (DROP_SCALE - 1.0) / (SELECTED_SCALE - 1.0)
 const FLIP_TIME_SEC = 0.3
-const SHADOW_TEXTURE: Texture2D = preload("res://assets/images/piece_shadow.png")
-const SHADOW_SCALE = Vector2(0.5, 0.5)
-const SHADOW_OFFSET = Vector2(2, 4)
-const HELD_SHADOW_OFFSET = Vector2(3, 7)
-const SHADOW_COLOR = Color("2a180866")
-const HELD_SHADOW_COLOR = Color("2a180880")
 const PROMOTED_TEXT_COLOR = Color("8f1d21")
 const PIECE_DATA = {
 	PieceState.Type.KING: {
@@ -73,12 +67,9 @@ var squash: float = 1.0:
 	set(value):
 		squash = value
 		_apply_motion()
-var flip_angle: float = 0.0:
-	set(value):
-		flip_angle = value
-		_apply_motion()
+var flip_angle: float = 0.0
 var _base_scale := Vector2.ONE
-var _shadow: Sprite2D = null
+var _has_base_scale := false
 var _lift_tween: Tween
 var _flip_tween: Tween
 var _turn_tween: Tween
@@ -89,12 +80,7 @@ var _landing_serial: int = 0
 
 func _ready() -> void:
 	_base_scale = scale
-	_shadow = Sprite2D.new()
-	_shadow.texture = SHADOW_TEXTURE
-	_shadow.scale = SHADOW_SCALE
-	_shadow.visible = not PieceWorld.USES_3D_SHADOW
-	add_child(_shadow)
-	move_child(_shadow, 0)
+	_has_base_scale = true
 	_apply_motion()
 	var world := get_tree().get_first_node_in_group(PieceWorld.GROUP) as PieceWorld
 	if world != null:
@@ -209,13 +195,8 @@ func turn_to_facing() -> void:
 	if is_equal_approx(fposmod(rotation_degrees, 360.0), facing_degrees()):
 		return
 	_turn_tween = create_tween()
-	_turn_tween.tween_method(_set_turn, rotation, rotation + PI, GameConfig.PIECE_MOVE_TIME_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_turn_tween.tween_callback(func() -> void: _set_turn(deg_to_rad(facing_degrees())))
-
-
-func _set_turn(radians: float) -> void:
-	rotation = radians
-	_apply_motion()
+	_turn_tween.tween_property(self, "rotation", rotation + PI, GameConfig.PIECE_MOVE_TIME_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_turn_tween.tween_callback(func() -> void: rotation = deg_to_rad(facing_degrees()))
 
 
 func play_flip() -> void:
@@ -247,7 +228,6 @@ func refresh_display(snaps_rotation: bool = true) -> void:
 
 	if snaps_rotation:
 		rotation_degrees = facing_degrees()
-	_apply_motion()
 
 
 static func face_text(state: PieceState, back: bool) -> String:
@@ -260,10 +240,7 @@ static func face_text(state: PieceState, back: bool) -> String:
 
 
 func _apply_motion() -> void:
-	if _shadow == null:
+	if not _has_base_scale:
 		return
 
-	var current_scale := _base_scale * lerpf(1.0, SELECTED_SCALE, lift) * squash
-	scale = current_scale
-	_shadow.position = SHADOW_OFFSET.lerp(HELD_SHADOW_OFFSET, lift).rotated(-rotation) / current_scale
-	_shadow.modulate = SHADOW_COLOR.lerp(HELD_SHADOW_COLOR, lift)
+	scale = _base_scale * lerpf(1.0, SELECTED_SCALE, lift) * squash

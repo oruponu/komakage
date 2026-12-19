@@ -18,7 +18,6 @@ func _initialize() -> void:
 	root.add_child(main)
 	await process_frame
 
-	await _check_piece_shadow(main)
 	await _check_promoted_text(main)
 	await _check_last_move(main)
 	await _check_move_origin_flash(main)
@@ -35,12 +34,6 @@ func _initialize() -> void:
 
 	print("== board_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
 	quit(1 if _failures > 0 else 0)
-
-
-func _settle(piece: Piece) -> void:
-	for tween: Tween in [piece._lift_tween, piece._flip_tween]:
-		if tween != null and tween.is_valid():
-			tween.custom_step(1.0)
 
 
 func _expect(label: String, condition: bool) -> void:
@@ -143,30 +136,6 @@ func _check_surfaces() -> void:
 	stand.set_horizontal(false)
 	_expect("piece stand: switches back to the vertical wood grain when set vertical again", stand.surface_texture() == PieceStand.SURFACE_TEXTURE)
 	stand.queue_free()
-
-
-func _shadow_offset(piece: Piece) -> Vector2:
-	return piece.to_global(piece._shadow.position) - piece.global_position
-
-
-func _check_piece_shadow(main: Node2D) -> void:
-	var sente: Piece = main.board_view._node_for(main.game_state.get_piece(2, 6))
-	var gote: Piece = main.board_view._node_for(main.game_state.get_piece(4, 2))
-	_expect("piece shadow: draws below the piece image", sente._shadow.get_index() == 0)
-	_expect("piece shadow: offsets a sente piece's shadow by (2, 4) toward the lower right", _shadow_offset(sente).is_equal_approx(Vector2(2, 4)))
-	_expect("piece shadow: offsets a gote piece's shadow by (2, 4) toward the lower right too", _shadow_offset(gote).is_equal_approx(Vector2(2, 4)))
-	_expect("piece shadow: tints the white image with translucent dark brown", sente._shadow.modulate == Color("2a180866"))
-	sente.set_held(true, false)
-	sente._lift_tween.custom_step(Piece.LIFT_SEC / 2.0)
-	_expect("piece shadow: mid-lift in place, offset is between (2, 4) and (3, 7) and opacity in between", _shadow_offset(sente).x > 2.0 and _shadow_offset(sente).x < 3.0 and _shadow_offset(sente).y > 4.0 and _shadow_offset(sente).y < 7.0 and sente._shadow.modulate.a > Color("2a180866").a and sente._shadow.modulate.a < Color("2a180880").a)
-	_settle(sente)
-	_expect("piece shadow: offsets by (3, 7) and darkens for a piece held in place", _shadow_offset(sente).is_equal_approx(Vector2(3, 7)) and sente._shadow.modulate == Color("2a180880"))
-	sente.set_held(false, false)
-	_settle(sente)
-	_expect("piece shadow: restores the offset and opacity on release", _shadow_offset(sente).is_equal_approx(Vector2(2, 4)) and sente._shadow.modulate == Color("2a180866"))
-	main.game_state.set_promoted(gote.state, true)
-	await gote.play_flip()
-	_expect("piece shadow: keeps the (2, 4) lower-right offset after the promotion flip", _shadow_offset(gote).is_equal_approx(Vector2(2, 4)))
 
 
 func _check_promoted_text(main: Node2D) -> void:

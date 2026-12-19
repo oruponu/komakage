@@ -12,7 +12,6 @@ const RAISED_Z_INDEX = 11
 const MAX_DEVICE_SCALE = 2.0
 const MSAA = Viewport.MSAA_4X
 const CAMERA_HEIGHT = 1000.0
-const USES_3D_SHADOW = true
 const SHADOW_LAYER_SCALE = 0.5
 
 
@@ -50,8 +49,7 @@ func _init() -> void:
 	_resting_camera = _create_camera(resting_viewport, RESTING_LAYER)
 	_raised_camera = _create_camera(raised_viewport, RAISED_LAYER)
 
-	if USES_3D_SHADOW:
-		_add_shadow_layer(world)
+	_add_shadow_layer(world)
 	resting_sprite = _create_sprite(resting_viewport, RESTING_Z_INDEX)
 	raised_sprite = _create_sprite(raised_viewport, RAISED_Z_INDEX)
 	raised_sprite.visible = false
@@ -123,13 +121,12 @@ func sync() -> void:
 		if layer == RAISED_LAYER and body.visible:
 			raised_shown = true
 
-	if USES_3D_SHADOW and _dirty_layers != 0:
+	if _dirty_layers != 0:
 		_dirty_layers |= SHADOW_LAYER
 	var redraw := _dirty_layers | _trailing_layers
 	resting_viewport.render_target_update_mode = _update_mode((redraw & RESTING_LAYER) != 0)
 	raised_viewport.render_target_update_mode = _update_mode((redraw & RAISED_LAYER) != 0)
-	if USES_3D_SHADOW:
-		shadow_viewport.render_target_update_mode = _update_mode((redraw & SHADOW_LAYER) != 0)
+	shadow_viewport.render_target_update_mode = _update_mode((redraw & SHADOW_LAYER) != 0)
 	_trailing_layers = _dirty_layers
 	_dirty_layers = 0
 	raised_sprite.visible = raised_shown
@@ -166,12 +163,11 @@ func fit(visible_size: Vector2) -> void:
 	var size := layer_pixel_size(visible_size, get_tree().root.size, DisplayServer.screen_get_scale())
 	_fit_layer(resting_viewport, _resting_camera, resting_sprite, size, visible_size)
 	_fit_layer(raised_viewport, _raised_camera, raised_sprite, size, visible_size)
-	if USES_3D_SHADOW:
-		var shadow_size := shadow_layer_pixel_size(size)
-		_fit_layer(shadow_viewport, _shadow_camera, shadow_sprite, shadow_size, visible_size)
-		var k := visible_size.y / shadow_size.y
-		(shadow_catcher.mesh as PlaneMesh).size = Vector2(shadow_size.x + 2, shadow_size.y + 2) * k
-		shadow_catcher.position = Vector3(shadow_size.x * k / 2.0, 0.0, visible_size.y / 2.0)
+	var shadow_size := shadow_layer_pixel_size(size)
+	_fit_layer(shadow_viewport, _shadow_camera, shadow_sprite, shadow_size, visible_size)
+	var k := visible_size.y / shadow_size.y
+	(shadow_catcher.mesh as PlaneMesh).size = Vector2(shadow_size.x + 2, shadow_size.y + 2) * k
+	shadow_catcher.position = Vector3(shadow_size.x * k / 2.0, 0.0, visible_size.y / 2.0)
 	_dirty_layers |= RESTING_LAYER | RAISED_LAYER
 
 

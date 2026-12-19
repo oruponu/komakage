@@ -24,10 +24,7 @@ func _initialize() -> void:
 	_expect("piece body: draws characters without an outline", body.front_label.outline_size == 0 and body.back_label.outline_size == 0)
 	body.set_render_layer(2)
 	_expect("piece body: puts the mesh and both characters on the given render layer", body.get_child(0).layers == 2 and body.front_label.layers == 2 and body.back_label.layers == 2)
-	if PieceWorld.USES_3D_SHADOW:
-		_expect("piece body: casts its shadow from a shadow-only copy kept on the shadow layer", body._shadow_caster.mesh == PieceMesh.get_mesh() and body._shadow_caster.layers == PieceWorld.SHADOW_LAYER and body._shadow_caster.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
-	else:
-		_expect("piece body: has no shadow-only copy when 3D shadows are off", body._shadow_caster == null)
+	_expect("piece body: casts its shadow from a shadow-only copy kept on the shadow layer", body._shadow_caster.mesh == PieceMesh.get_mesh() and body._shadow_caster.layers == PieceWorld.SHADOW_LAYER and body._shadow_caster.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 
 	var rest := PieceBody.body_transform(Transform2D(0.0, Vector2(0.5, 0.5), 0.0, Vector2(100, 200)), 0.0, 0.0)
 	_expect("piece body: sits on the floor at the canvas position", rest.origin.is_equal_approx(Vector3(100, 0.5 * PieceMesh.THICKNESS / 2.0, 200)))
@@ -52,6 +49,17 @@ func _initialize() -> void:
 	var light := PieceLighting.add_light(light_parent)
 	_expect("piece lighting: shines from the upper left toward the lower right", (-light.basis.z).is_equal_approx(PieceLighting.LIGHT_DIRECTION.normalized()))
 	_expect("piece lighting: lights the shadow side with ambient light", is_equal_approx(PieceLighting.create_environment().ambient_light_energy, PieceLighting.AMBIENT_ENERGY))
+
+	var loose := Piece.new()
+	loose.state = PieceState.new(PieceState.Type.PAWN)
+	loose.scale = Vector2(2, 2)
+	loose.lift = 1.0
+	loose.refresh_display()
+	_expect("piece: leaves the scale alone until it is ready", loose.scale == Vector2(2, 2))
+	root.add_child(loose)
+	await process_frame
+	_expect("piece: applies the lift to its scale when it becomes ready", loose.scale.is_equal_approx(Vector2(2, 2) * Piece.SELECTED_SCALE))
+	loose.free()
 
 	light_parent.free()
 	body.queue_free()
@@ -85,46 +93,41 @@ func _check_world(main: Node2D) -> void:
 	world.sync()
 	_expect("piece world: turns a gote body around", world.body_for(gote).basis.x.x < 0.0)
 	world.sync()
-	if PieceWorld.USES_3D_SHADOW:
-		var shadow_camera: Camera3D = world.shadow_viewport.get_camera_3d()
-		_expect("piece world: catches shadows only on the shadow layer", world.shadow_catcher.layers == PieceWorld.SHADOW_LAYER and shadow_camera.cull_mask == PieceWorld.SHADOW_LAYER and (world.resting_viewport.get_camera_3d().cull_mask & PieceWorld.SHADOW_LAYER) == 0 and (world.raised_viewport.get_camera_3d().cull_mask & PieceWorld.SHADOW_LAYER) == 0)
-		_expect("piece world: casts shadows only from a light seen by the shadow layer", world._shadow_light.shadow_enabled and world._shadow_light.layers == PieceWorld.SHADOW_LAYER and world._shadow_light.light_cull_mask == PieceWorld.SHADOW_LAYER and not world._light.shadow_enabled and (world._light.layers & PieceWorld.SHADOW_LAYER) == 0)
-		_expect("piece world: multiplies the shadow layer onto the board below the resting layer", (world.shadow_sprite.material as CanvasItemMaterial).blend_mode == CanvasItemMaterial.BLEND_MODE_MUL and world.shadow_sprite.z_index == PieceWorld.RESTING_Z_INDEX and world.shadow_sprite.get_index() < world.resting_sprite.get_index())
-		_expect("piece world: hides the 2D shadow when 3D shadows are used", not piece._shadow.visible)
-		_expect("piece world: keeps the shadow catcher out of the shadows it catches", world.shadow_catcher.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-		var plane: PlaneMesh = world.shadow_catcher.mesh
-		var covered := Vector2(world.shadow_viewport.size) * world.shadow_sprite.scale
-		var resting_covered := Vector2(world.resting_viewport.size) * world.resting_sprite.scale
-		_expect("piece world: fit spreads the shadow catcher over the visible area", world.shadow_sprite.position == Vector2.ZERO and Vector2(world.shadow_catcher.position.x, world.shadow_catcher.position.z).is_equal_approx(Vector2(shadow_camera.position.x, shadow_camera.position.z)) and plane.size.x >= covered.x and plane.size.y >= covered.y and is_equal_approx(covered.y, resting_covered.y) and covered.x >= resting_covered.x - 0.01 and covered.x < resting_covered.x + world.shadow_sprite.scale.x)
-		_expect("piece world: draws the shadow layer at a lower resolution", world.shadow_viewport.size == PieceWorld.shadow_layer_pixel_size(world.resting_viewport.size) and world.shadow_viewport.size.y < world.resting_viewport.size.y)
-		_expect("piece world: stops redrawing the shadow layer when nothing moves", world.shadow_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
-	else:
-		_expect("piece world: keeps the 2D shadow when 3D shadows are off", world.shadow_viewport == null and world.shadow_catcher == null and not world._light.shadow_enabled and piece._shadow.visible)
+	var shadow_camera: Camera3D = world.shadow_viewport.get_camera_3d()
+	_expect("piece world: catches shadows only on the shadow layer", world.shadow_catcher.layers == PieceWorld.SHADOW_LAYER and shadow_camera.cull_mask == PieceWorld.SHADOW_LAYER and (world.resting_viewport.get_camera_3d().cull_mask & PieceWorld.SHADOW_LAYER) == 0 and (world.raised_viewport.get_camera_3d().cull_mask & PieceWorld.SHADOW_LAYER) == 0)
+	_expect("piece world: casts shadows only from a light seen by the shadow layer", world._shadow_light.shadow_enabled and world._shadow_light.layers == PieceWorld.SHADOW_LAYER and world._shadow_light.light_cull_mask == PieceWorld.SHADOW_LAYER and not world._light.shadow_enabled and (world._light.layers & PieceWorld.SHADOW_LAYER) == 0)
+	_expect("piece world: multiplies the shadow layer onto the board below the resting layer", (world.shadow_sprite.material as CanvasItemMaterial).blend_mode == CanvasItemMaterial.BLEND_MODE_MUL and world.shadow_sprite.z_index == PieceWorld.RESTING_Z_INDEX and world.shadow_sprite.get_index() < world.resting_sprite.get_index())
+	_expect("piece world: keeps the shadow catcher out of the shadows it catches", world.shadow_catcher.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	var plane: PlaneMesh = world.shadow_catcher.mesh
+	var covered := Vector2(world.shadow_viewport.size) * world.shadow_sprite.scale
+	var resting_covered := Vector2(world.resting_viewport.size) * world.resting_sprite.scale
+	_expect("piece world: fit spreads the shadow catcher over the visible area", world.shadow_sprite.position == Vector2.ZERO and Vector2(world.shadow_catcher.position.x, world.shadow_catcher.position.z).is_equal_approx(Vector2(shadow_camera.position.x, shadow_camera.position.z)) and plane.size.x >= covered.x and plane.size.y >= covered.y and is_equal_approx(covered.y, resting_covered.y) and covered.x >= resting_covered.x - 0.01 and covered.x < resting_covered.x + world.shadow_sprite.scale.x)
+	_expect("piece world: draws the shadow layer at a lower resolution", world.shadow_viewport.size == PieceWorld.shadow_layer_pixel_size(world.resting_viewport.size) and world.shadow_viewport.size.y < world.resting_viewport.size.y)
+	_expect("piece world: stops redrawing the shadow layer when nothing moves", world.shadow_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
 	_expect("piece world: stops redrawing when nothing moves", world.resting_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED and world.raised_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED and not world.raised_sprite.visible)
 	piece.set_held(true, false)
 	piece._lift_tween.custom_step(1.0)
 	world.sync()
 	_expect("piece world: moves a held piece to the raised layer and redraws both layers", body.get_child(0).layers == PieceWorld.RAISED_LAYER and world.resting_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE and world.raised_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE and world.raised_sprite.visible)
 	_expect("piece world: scales a held body up like the piece", is_equal_approx(body.basis.y.length(), piece.get_global_transform().get_scale().y))
+	_expect("piece world: lifts a held body by the lift height above its resting height", is_equal_approx(body.position.y, piece.get_global_transform().get_scale().x * PieceMesh.THICKNESS / 2.0 + PieceBody.LIFT_HEIGHT))
 	world.sync()
 	piece.position += Vector2(5, 0)
 	world.sync()
 	_expect("piece world: redraws only the raised layer while a held piece moves", world.raised_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE and world.resting_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
-	if PieceWorld.USES_3D_SHADOW:
-		_expect("piece world: redraws the shadow layer whenever a piece layer changes", world.shadow_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE)
+	_expect("piece world: redraws the shadow layer whenever a piece layer changes", world.shadow_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE)
 	world.sync()
 	_expect("piece world: redraws a changed layer once more on the next sync", world.raised_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE and world.resting_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
-	if PieceWorld.USES_3D_SHADOW:
-		_expect("piece world: redraws the shadow layer once more on the next sync", world.shadow_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE)
+	_expect("piece world: redraws the shadow layer once more on the next sync", world.shadow_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE)
 	world.sync()
 	_expect("piece world: stops redrawing a layer one sync after its last change", world.raised_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
-	if PieceWorld.USES_3D_SHADOW:
-		_expect("piece world: stops redrawing the shadow layer one sync after the last change", world.shadow_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+	_expect("piece world: stops redrawing the shadow layer one sync after the last change", world.shadow_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
 	piece.position -= Vector2(5, 0)
 	piece.set_held(false, false)
 	piece._lift_tween.custom_step(1.0)
 	world.sync()
 	_expect("piece world: hides the raised layer once its last piece lands", not world.raised_sprite.visible)
+	_expect("piece world: lowers a released body back to its resting height", is_equal_approx(body.position.y, piece.get_global_transform().get_scale().x * PieceMesh.THICKNESS / 2.0))
 	piece.visible = false
 	world.sync()
 	_expect("piece world: hides the body of a hidden piece", not body.visible)

@@ -508,7 +508,7 @@ func _check_landing(main: Node2D) -> void:
 	board_view.land_piece(state)
 	piece._lift_tween.custom_step(Piece.LANDING_SEC / 2.0)
 	_expect("move animation: shrinks to 0.96x in 0.06 s on landing", piece.scale.is_equal_approx(base_scale * Piece.LANDING_SCALE))
-	_expect("move animation: resets the piece shadow offset and opacity in 0.06 s on landing", piece.lift == 0.0 and piece._shadow.modulate == Color("2a180866"))
+	_expect("move animation: resets the lift in 0.06 s on landing", piece.lift == 0.0)
 	piece._lift_tween.custom_step(Piece.LANDING_SEC / 2.0)
 	_expect("move animation: returns to original size 0.06 s after shrinking to 0.96x", piece.scale.is_equal_approx(base_scale))
 
@@ -549,7 +549,7 @@ func _check_landing(main: Node2D) -> void:
 	main.game_state.move_piece(lifted, 7, 5)
 	board_view.place_piece(lifted)
 	_expect("place_piece: returns a scaled-up piece to original size", lifted_piece.scale.is_equal_approx(base_scale) and not lifted_piece._lift_tween.is_running())
-	_expect("place_piece: resets the piece shadow offset and opacity of a scaled-up piece", lifted_piece.lift == 0.0 and lifted_piece._shadow.modulate == Color("2a180866"))
+	_expect("place_piece: resets the lift of a scaled-up piece", lifted_piece.lift == 0.0)
 
 
 func _check_landing_interrupted(main: Node2D) -> void:
@@ -627,7 +627,7 @@ func _check_drop_animation(main: Node2D) -> void:
 	_expect("drop animation: starts from the piece stand position", piece.position.distance_to(stand_position) < 1.0)
 	piece._lift_tween.custom_step(Piece.LIFT_SEC * Piece.DROP_LIFT)
 	_expect("drop animation: scales up to 1.25x before reaching the drop square", piece.scale.is_equal_approx(base_scale * Piece.DROP_SCALE) and piece.position != _cell_position(4, 4))
-	_expect("drop animation: casts a deeper shadow than a board move", piece._shadow.modulate.a > Piece.HELD_SHADOW_COLOR.a)
+	_expect("drop animation: lifts higher than a board move", piece.lift > 1.0)
 
 	await _wait_for_animation()
 	_expect("drop animation: reaches the drop square", piece.position == _cell_position(4, 4))
