@@ -240,7 +240,7 @@ func _check_piece_world(main: Node2D) -> void:
 	main.layout.apply(true, Vector2(720, 1280))
 	var world: PieceWorld = main.get_tree().get_first_node_in_group(PieceWorld.GROUP)
 	var covered := Vector2(world.resting_viewport.size) * world.resting_sprite.scale
-	_expect("piece world: fit covers the visible portrait area", world.resting_sprite.position == Vector2.ZERO and covered.x >= 720.0 and is_equal_approx(covered.y, 1280.0))
+	_expect("piece world: fit covers the visible portrait area", world.resting_sprite.position == Vector2.ZERO and covered.x >= 720.0 - world.resting_sprite.scale.x and is_equal_approx(covered.y, 1280.0))
 	for args: Array in [[true, Vector2(720, 1558.3)], [false, Vector2(1733.7, 900)]]:
 		main.layout.apply(args[0], args[1])
 		world.sync()

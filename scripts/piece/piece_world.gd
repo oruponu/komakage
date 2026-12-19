@@ -183,8 +183,8 @@ func _fit_layer(viewport: SubViewport, camera: Camera3D, sprite: Sprite2D, size:
 
 static func layer_pixel_size(visible_size: Vector2, window_size: Vector2i, device_scale: float) -> Vector2i:
 	var pixel_scale := window_size.x / visible_size.x * minf(1.0, MAX_DEVICE_SCALE / maxf(device_scale, 1.0))
-	var height := ceilf(visible_size.y * pixel_scale)
-	return Vector2i(int(ceilf(height * visible_size.x / visible_size.y)), int(height))
+	var height := roundi(visible_size.y * pixel_scale)
+	return Vector2i(roundi(height * visible_size.x / visible_size.y), height)
 
 
 static func shadow_layer_pixel_size(layer_size: Vector2i) -> Vector2i:

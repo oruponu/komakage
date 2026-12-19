@@ -139,6 +139,8 @@ func _check_world(main: Node2D) -> void:
 	_expect("piece world: frees the body of a freed piece and redraws its layer", not is_instance_valid(body) and world.resting_viewport.render_target_update_mode == SubViewport.UPDATE_ONCE)
 	_expect("piece world: sizes a layer to the window pixels", PieceWorld.layer_pixel_size(Vector2(1600, 900), Vector2i(2400, 1350), 1.0) == Vector2i(2400, 1350))
 	_expect("piece world: caps a layer at twice the device scale", PieceWorld.layer_pixel_size(Vector2(720, 1558), Vector2i(2160, 4674), 3.0) == Vector2i(1440, 3116))
+	for window: Vector2i in [Vector2i(1920, 945), Vector2i(1366, 641), Vector2i(1600, 900), Vector2i(430, 932), Vector2i(1080, 2400)]:
+		_expect("piece world: sizes a layer exactly to a %dx%d window" % [window.x, window.y], PieceWorld.layer_pixel_size(MainLayout.visible_size_for(Vector2(window)), window, 1.0) == window)
 	_expect("piece world: keeps an odd-sized layer covered by the shadow layer", PieceWorld.shadow_layer_pixel_size(Vector2i(1602, 901)) == Vector2i(802, 451))
 
 
