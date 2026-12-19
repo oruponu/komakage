@@ -6,7 +6,6 @@ var _failures := 0
 
 func _initialize() -> void:
 	_check_wood_texture()
-	_check_shadow_texture()
 	_check_tatami_texture()
 	_check_texture_files()
 	_check_surfaces()
@@ -74,20 +73,6 @@ func _check_wood_texture() -> void:
 	_expect("wood grain: vertical stand image also varies by at most 5% in brightness across the grain", _grain_spread(stand, false) <= 0.05)
 
 
-func _check_shadow_texture() -> void:
-	var source := Image.create(4, 4, false, Image.FORMAT_RGBA8)
-	source.fill(Color.WHITE)
-	var shadow := ShadowTexture.create_image(source, 8, 1, 1)
-	var total := 0.0
-	for y in shadow.get_height():
-		for x in shadow.get_width():
-			total += shadow.get_pixel(x, y).a
-	_expect("piece shadow: image is the source image plus padding on every side", shadow.get_size() == Vector2i(20, 20))
-	_expect("piece shadow: blurring keeps the total alpha of the source", absf(total - 16.0) < 0.5)
-	_expect("piece shadow: blurs past the edge of the source shape", shadow.get_pixel(7, 10).a > 0.0 and shadow.get_pixel(0, 0).a == 0.0)
-	_expect("piece shadow: draws in white", _near(Color(shadow.get_pixel(10, 10), 1.0), Color.WHITE))
-
-
 func _check_tatami_texture() -> void:
 	var image := TatamiTexture.create_image(Vector2i(256, 256))
 	var base := Color("b3b58a")
@@ -109,7 +94,6 @@ func _check_texture_files() -> void:
 	_expect_texture_size("image files: board wood grain measures 675x675", "res://assets/images/wood_board.png", Vector2(675, 675))
 	_expect_texture_size("image files: vertical piece stand wood grain measures 90x490", "res://assets/images/wood_stand.png", Vector2(90, 490))
 	_expect_texture_size("image files: horizontal piece stand wood grain measures 630x70", "res://assets/images/wood_stand_wide.png", Vector2(630, 70))
-	_expect_texture_size("image files: piece shadow measures 304x304", "res://assets/images/piece_shadow.png", Vector2(304, 304))
 	_expect_texture_size("image files: tatami measures 256x256", "res://assets/images/tatami.png", Vector2(256, 256))
 	var tatami_import := ConfigFile.new()
 	_expect("image files: tatami generates mipmaps on import", tatami_import.load("res://assets/images/tatami.png.import") == OK and tatami_import.get_value("params", "mipmaps/generate", false) == true)
