@@ -32,4 +32,7 @@ theme/custom_font="uid://2uhltynhyabh"
 [rendering]
 
 renderer/rendering_method="mobile"
+shading/overrides/force_vertex_shading=true
+limits/opengl/max_renderable_lights=2
+limits/opengl/max_lights_per_object=2
 environment/defaults/default_clear_color=Color(0.7019608, 0.70980394, 0.5411765, 1)
