@@ -6,9 +6,7 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
-#include <algorithm>
 #include <optional>
-#include <ranges>
 #include <span>
 #include <string>
 #include <utility>
@@ -142,36 +140,13 @@ void ShogiEngine::load_book_from_file(const String &path) {
 		return;
 	}
 
-	Ref<FileAccess> file = FileAccess::open(path, FileAccess::READ);
-	if (file->get_32() != 0x53484F47) { // "SHOG"
+	PackedByteArray data = FileAccess::get_file_as_bytes(path);
+	if (!book_.load(std::span(data.ptr(), static_cast<size_t>(data.size())))) {
 		UtilityFunctions::print("Invalid book file format.");
 		return;
 	}
 
-	int total_hashes = file->get_32();
-	book_.clear();
-
-	for (int i = 0; i < total_hashes; ++i) {
-		uint64_t hash = file->get_64();
-		int move_count = file->get_32();
-
-		for (int j = 0; j < move_count; ++j) {
-			int from_col = file->get_8();
-			int from_row = file->get_8();
-			int to_col = file->get_8();
-			int to_row = file->get_8();
-			int piece_type = file->get_8();
-			bool is_promotion = file->get_8() != 0;
-			bool is_drop = file->get_8() != 0;
-			bool is_capture = file->get_8() != 0;
-
-			Move move(from_col, from_row, to_col, to_row, static_cast<Shogi::PieceType>(piece_type), is_promotion, is_drop,
-					is_capture);
-			book_[hash].push_back(move);
-		}
-	}
-
-	UtilityFunctions::print("Book loaded. Total positions: ", total_hashes);
+	UtilityFunctions::print("Book loaded. Total positions: ", book_.position_count());
 }
 
 Array ShogiEngine::get_legal_moves(const String &sfen) {
@@ -228,18 +203,18 @@ Dictionary ShogiEngine::search_best_move() {
 
 Array ShogiEngine::search_top_moves(int count) {
 	// 定跡を参照
-	uint64_t hash = current_state_.get_zobrist_hash();
-	auto it = book_.find(hash);
-	if (use_book_ && it != book_.end() && !it->second.empty()) {
-		const std::vector<Move> &book_moves = it->second;
+	if (use_book_) {
+		uint64_t hash = current_state_.get_zobrist_hash();
+		const std::vector<Move> book_moves = book_.find(hash, count);
+		if (!book_moves.empty()) {
+			UtilityFunctions::print("Using Book Move. Hash: ", String::num_uint64(hash));
 
-		UtilityFunctions::print("Using Book Move. Hash: ", String::num_uint64(hash));
-
-		Array result;
-		for (const Move &move : book_moves | std::views::take(std::max(count, 0))) {
-			result.append(make_scored_move_dictionary(move, 0, 0.5));
+			Array result;
+			for (const Move &move : book_moves) {
+				result.append(make_scored_move_dictionary(move, 0, 0.5));
+			}
+			return result;
 		}
-		return result;
 	}
 
 	return make_scored_moves_array(ai_player_.search_top_moves(current_state_, count));

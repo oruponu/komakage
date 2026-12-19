@@ -2,6 +2,7 @@
 
 #include "ai_player.hpp"
 #include "board_state.hpp"
+#include "opening_book.hpp"
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/core/binder_common.hpp>
 #include <godot_cpp/variant/array.hpp>
@@ -9,15 +10,13 @@
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_int64_array.hpp>
 #include <godot_cpp/variant/string.hpp>
-#include <unordered_map>
 #include <utility>
-#include <vector>
 
 class ShogiEngine : public godot::RefCounted {
 	GDCLASS(ShogiEngine, godot::RefCounted);
 
 private:
-	inline static std::unordered_map<uint64_t, std::vector<Shogi::Move>> book_;
+	inline static OpeningBook book_;
 	inline static bool is_initialized_;
 
 	BoardState current_state_;

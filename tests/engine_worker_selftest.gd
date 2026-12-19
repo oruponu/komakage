@@ -41,6 +41,7 @@ func _initialize() -> void:
 	_check_level_from_saved()
 	await _check_weak_search()
 	await _check_progress()
+	_check_book_move_capacity()
 	await _check_book_final()
 	await _check_switch()
 	await _check_search_during_analysis()
@@ -223,6 +224,19 @@ func _check_progress() -> void:
 	_expect("analysis: final result equals the last progress result",
 			recorder.analysis.size() >= 2 and recorder.analysis[-1] == recorder.analysis[-2])
 	worker.queue_free()
+
+
+func _check_book_move_capacity() -> void:
+	var needed := GameConfig.HINT_CANDIDATE_COUNT
+	for level in GameConfig.AI_LEVEL_USES_BOOK.size():
+		if GameConfig.AI_LEVEL_USES_BOOK[level]:
+			needed = maxi(needed, GameConfig.AI_LEVEL_CANDIDATE_COUNTS[level])
+
+	var file := FileAccess.open("res://assets/data/book.bin", FileAccess.READ)
+	var magic := file.get_buffer(4).get_string_from_ascii()
+	file.seek(8)
+	var capacity := file.get_32()
+	_expect("book: holds enough moves for every caller that uses it", magic == "RYBK" and capacity >= needed)
 
 
 func _check_book_final() -> void:
