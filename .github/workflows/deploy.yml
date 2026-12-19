@@ -82,6 +82,9 @@ jobs:
           for f in index.html index.js index.wasm index.side.wasm index.pck shogi_engine.web.template_release.wasm32.wasm; do
             test -s "$out/$f"
           done
+          for f in index.wasm index.side.wasm index.pck shogi_engine.web.template_release.wasm32.wasm; do
+            grep -qF "<link rel=\"preload\" href=\"$f\" as=\"fetch\" crossorigin>" "$out/index.html"
+          done
           cp web/_headers "$out/"
           ls -la "$out"
 
