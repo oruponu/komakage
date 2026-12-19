@@ -26,6 +26,7 @@ int main(int argc, char **argv) {
 	run_transposition_table_tests();
 	run_search_tests();
 	run_rules_tests();
+	run_opening_book_tests();
 	run_eval_cache_tests();
 	run_usi_protocol_tests();
 
