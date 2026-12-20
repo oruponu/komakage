@@ -79,7 +79,7 @@ jobs:
           mkdir -p "$out"
           "$godot" --headless --import
           "$godot" --headless --export-release Web "$out/index.html"
-          for f in index.html index.js index.wasm index.side.wasm index.pck shogi_engine.web.template_release.wasm32.wasm; do
+          for f in index.html splash.json index.js index.wasm index.side.wasm index.pck shogi_engine.web.template_release.wasm32.wasm; do
             test -s "$out/$f"
           done
           for f in index.wasm index.side.wasm index.pck shogi_engine.web.template_release.wasm32.wasm; do

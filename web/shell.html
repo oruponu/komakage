@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ja">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+	<title>将棋 王手箱</title>
+	<link rel="preload" href="splash.json" as="fetch" crossorigin fetchpriority="high">
+	$GODOT_HEAD_INCLUDE
+	<style>
+		body {
+			margin: 0;
+			background: black;
+			color: #fff7e5;
+			overflow: hidden;
+			touch-action: none;
+		}
+
+		canvas {
+			display: block;
+			outline: none;
+		}
+
+		#splash {
+			position: fixed;
+			inset: 0;
+			display: grid;
+			place-items: center;
+			background: black;
+			transition: opacity 250ms ease;
+		}
+
+		#art {
+			position: relative;
+			width: min(100vw, 177.7778vh);
+			width: min(100vw, 177.7778dvh);
+			aspect-ratio: 16 / 9;
+			background: var(--landscape) center / 100% 100%;
+		}
+
+		#logo,
+		#progress,
+		#progress span,
+		#progress::after,
+		#fallback {
+			position: absolute;
+		}
+
+		/* Delayed so that cached artwork appears without a flash of text. */
+		#fallback {
+			top: 40%;
+			width: 100%;
+			font: 2rem serif;
+			text-align: center;
+			animation: appear 200ms 400ms both;
+		}
+
+		#fallback p {
+			font-size: 1rem;
+		}
+
+		@keyframes appear {
+			from {
+				opacity: 0;
+			}
+		}
+
+		#logo {
+			left: 2.8125%;
+			top: 20.1111%;
+			width: 46.2%;
+			aspect-ratio: 1540 / 888;
+			background: var(--logo) center / contain no-repeat;
+		}
+
+		#progress {
+			left: 16.5%;
+			top: 71.8889%;
+			width: 18%;
+			aspect-ratio: 4;
+		}
+
+		/* Cells fill the top 32/72 of each sprite row. The caption below them stays still. */
+		#progress::after {
+			content: '';
+			inset: 0;
+			background: var(--progress) top / 100% 200%;
+			clip-path: inset(calc(100% * 32 / 72) 0 0);
+		}
+
+		#progress span {
+			left: calc(var(--i) * 100% / 9);
+			top: 0;
+			width: calc(100% / 9);
+			aspect-ratio: 1;
+			background: var(--progress) calc(var(--i) * 100% / 8) 0 / 900% 450% no-repeat;
+		}
+
+		#progress .gold {
+			background-position-y: calc(100% * 72 / (144 - 32));
+		}
+
+		@media (prefers-reduced-motion: no-preference) {
+			#progress span:first-child:not(.gold),
+			#progress .gold + span:not(.gold) {
+				animation: waiting 1.8s ease-in-out 700ms infinite;
+			}
+
+			@keyframes waiting {
+				50% {
+					transform: translateY(-9.375%);
+				}
+			}
+
+			#progress .gold {
+				animation: place 160ms ease-in-out;
+				transition: background-position-y 0s 48ms;
+			}
+
+			@keyframes place {
+				from {
+					transform: var(--start);
+				}
+
+				50% {
+					transform: translateY(-15.625%);
+				}
+
+				to {
+					transform: none;
+				}
+			}
+		}
+
+		@media (aspect-ratio < 1/1) {
+			#art {
+				width: min(100vw, 56.25vh);
+				width: min(100vw, 56.25dvh);
+				aspect-ratio: 9 / 16;
+				background-image: var(--portrait);
+			}
+
+			#logo {
+				left: 6.6667%;
+				top: 2.7344%;
+				width: 88.2292%;
+			}
+
+			#progress {
+				left: 26%;
+				top: 33.34375%;
+				width: 48%;
+			}
+		}
+
+		#notice:not([hidden]),
+		noscript {
+			position: fixed;
+			inset: auto 5% 5%;
+			padding: 1em;
+			background: #241912f5;
+			white-space: pre-line;
+			text-align: center;
+			overflow-wrap: anywhere;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			#splash {
+				transition: none;
+			}
+		}
+	</style>
+</head>
+<body>
+	<canvas id="canvas">このブラウザーではゲームを表示できません。</canvas>
+	<div id="splash">
+		<div id="art">
+			<div id="logo" role="img" aria-label="将棋 王手箱（おうてばこ）"></div>
+			<div id="progress" role="progressbar" aria-label="読み込み中" aria-valuemax="9"></div>
+		</div>
+		<div id="fallback" aria-hidden="true">
+			将棋 王手箱
+			<p>読み込み中</p>
+		</div>
+		<div id="notice" role="alert" hidden></div>
+		<noscript>JavaScript を有効にしてください。</noscript>
+	</div>
+	<script>
+		const gameTitle = document.title;
+		const splash = document.getElementById('splash');
+		const progress = document.getElementById('progress');
+		const fallback = document.getElementById('fallback');
+		const notice = document.getElementById('notice');
+		const startup = new AbortController();
+		const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+		const tokens = Array.from({ length: 9 }, (_, i) => {
+			const token = document.createElement('span');
+			token.style.setProperty('--i', i);
+			progress.appendChild(token);
+			return token;
+		});
+		let pieces = 0;
+		let target = 0;
+		let timer;
+		// Size of the side module in the Godot 4.7 Web template. The engine reports no progress for it.
+		const SIDE_MODULE_BYTES = 43268615;
+		let engineBytes = 0;
+		let engineTotal = 0;
+		let sideBytes = 0;
+
+		fetch('splash.json').then(response => response.json()).then(art => {
+			if (!splash.isConnected) return;
+			for (const key of ['landscape', 'portrait', 'logo', 'progress']) {
+				splash.style.setProperty('--' + key, 'url("' + art[key] + '")');
+			}
+			fallback.remove();
+		}).catch(error => {
+			// Missing artwork must not prevent play.
+			console.warn(error);
+		});
+
+		async function advance() {
+			clearTimeout(timer);
+			const next = reducedMotion.matches ? target : pieces + 1;
+			while (pieces < next) {
+				const token = tokens[pieces++];
+				// Continue from the current height if progress interrupted the waiting motion.
+				token.style.setProperty('--start', getComputedStyle(token).transform);
+				token.classList.add('gold');
+			}
+			progress.setAttribute('aria-valuenow', pieces);
+			if (pieces < target) {
+				timer = setTimeout(advance, 60);
+			} else if (pieces === tokens.length) {
+				await Promise.allSettled(tokens[pieces - 1].getAnimations().map(effect => effect.finished));
+				splash.style.pointerEvents = 'none';
+				splash.style.opacity = '0';
+				await Promise.allSettled(splash.getAnimations().map(effect => effect.finished));
+				splash.remove();
+				splash.removeAttribute('style');
+			}
+		}
+
+		// Cached files can finish between two progress callbacks.
+		function setPieces(count) {
+			if (count <= target) return;
+			const caughtUp = pieces === target;
+			target = count;
+			if (caughtUp) advance();
+		}
+
+		function updateProgress() {
+			if (startup.signal.aborted || engineTotal === 0) return;
+			const loaded = engineBytes + Math.min(sideBytes, SIDE_MODULE_BYTES);
+			setPieces(Math.floor(8 * Math.min(1, loaded / (engineTotal + SIDE_MODULE_BYTES))));
+		}
+
+		const originalFetch = window.fetch;
+		window.fetch = async (...args) => {
+			const response = await originalFetch(...args);
+			if (!response.ok || !response.url.endsWith('.side.wasm')) return response;
+			const counter = new TransformStream({
+				transform(chunk, controller) {
+					sideBytes += chunk.length;
+					updateProgress();
+					controller.enqueue(chunk);
+				},
+			});
+			return new Response(response.body.pipeThrough(counter), { headers: response.headers });
+		};
+
+		function fail(error) {
+			if (startup.signal.aborted) return;
+			startup.abort();
+			clearTimeout(timer);
+			progress.hidden = true;
+			fallback.hidden = true;
+			notice.textContent = 'ゲームを起動できませんでした。\n' + error;
+			notice.hidden = false;
+		}
+
+		// Interrupted downloads reject in the engine loader outside startGame().
+		const duringBoot = { signal: startup.signal };
+		window.addEventListener('unhandledrejection', event => fail(event.reason), duringBoot);
+		// Crashes in the engine's worker threads surface here, not in startGame().
+		window.addEventListener('error', event => fail(event.error ?? event.message), duringBoot);
+		window.addEventListener('board-error', () => fail('対局画面を読み込めません。'), duringBoot);
+		window.addEventListener('board-ready', () => {
+			startup.abort();
+			document.title = gameTitle;
+			// The board is already drawn, so play can start despite an earlier error.
+			notice.hidden = true;
+			target = 9;
+			advance();
+		}, { once: true });
+	</script>
+	<script src="$GODOT_URL"></script>
+	<script>
+		async function start() {
+			if (typeof Engine === 'undefined') throw new Error('起動ファイルを読み込めません。');
+			const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+			if (missing.length) throw new Error(missing.join('\n'));
+			const engine = new Engine($GODOT_CONFIG);
+			await engine.startGame({
+				onProgress(current, total) {
+					engineBytes = current;
+					engineTotal = total;
+					updateProgress();
+				},
+				onExit(code) { fail('終了コード ' + code); },
+			});
+			if (!startup.signal.aborted) setPieces(8);
+		}
+		start().catch(fail);
+	</script>
+</body>
+</html>
