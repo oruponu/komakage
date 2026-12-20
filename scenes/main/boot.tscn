@@ -5,7 +5,7 @@
 
 [node name="Boot" type="Node"]
 
-[node name="Loading" type="CanvasLayer" parent="."]
+[node name="Loading" type="CanvasLayer" parent="." groups=["loading_screen"]]
 layer = 100
 script = ExtResource("1")
 

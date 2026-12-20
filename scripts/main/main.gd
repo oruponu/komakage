@@ -193,8 +193,9 @@ func _update_button_states() -> void:
 
 func _reset_game(new_settings: MatchSettings) -> void:
 	_set_up_game([], new_settings)
-	sente_turn_card.play_emphasis()
 	_save_game()
+	await _wait_for_loading_screen()
+	sente_turn_card.play_emphasis()
 
 
 func _restore_game() -> void:
@@ -207,7 +208,16 @@ func _restore_game() -> void:
 	if not game_state.move_history.is_empty():
 		var last_record: MoveRecord = game_state.move_history.back()
 		if not last_record.is_drop():
-			board.flash_move_origin(last_record.from_col, last_record.from_row)
+			await _wait_for_loading_screen()
+			# The move can be undone while the loading screen fades out.
+			if not game_state.move_history.is_empty() and game_state.move_history.back() == last_record:
+				board.flash_move_origin(last_record.from_col, last_record.from_row)
+
+
+func _wait_for_loading_screen() -> void:
+	var loading_screen := get_tree().get_first_node_in_group("loading_screen")
+	if loading_screen != null:
+		await loading_screen.tree_exited
 
 
 func _set_up_game(moves: Array, new_settings: MatchSettings) -> bool:
@@ -458,6 +468,8 @@ func _to_sente_win_rate(win_rate: float) -> float:
 
 
 func _on_search_completed(move: Dictionary) -> void:
+	await _wait_for_loading_screen()
+
 	# 投了かどうか
 	if move.is_empty():
 		await _end_game(GameEnding.Type.RESIGNATION, not settings.player_is_gote, true)
