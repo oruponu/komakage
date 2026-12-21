@@ -42,7 +42,7 @@ func _expect(label: String, condition: bool) -> void:
 
 
 func _check_texture_files() -> void:
-	for file_name: String in ["crest.png", "kaya.webp", "maple.png", "tatami.webp", "tray.png", "tray_wide.png"]:
+	for file_name: String in ["inlay.svg", "kaya.webp", "maple.png", "table.webp", "phone-table.webp"]:
 		var path := "res://assets/images/yubae/" + file_name
 		var import := ConfigFile.new()
 		_expect("image files: %s loads as a texture" % file_name, ResourceLoader.exists(path) and load(path) is Texture2D)
@@ -54,11 +54,18 @@ func _check_surfaces() -> void:
 	root.add_child(stand)
 	_expect("board: uses the board wood grain image on its top face", Board.SURFACE_TEXTURE.resource_path.ends_with("/yubae/kaya.webp") and Board.SURFACE_TEXTURE.get_width() >= 756)
 	_expect("board: places 4 star points where the 3rd and 6th lines cross", Board.STAR_POINTS == [Vector2(210, 210), Vector2(420, 210), Vector2(210, 420), Vector2(420, 420)])
-	_expect("piece stand: uses the black lacquer tray in landscape", stand.surface_texture() == PieceStand.SURFACE_TEXTURE)
-	stand.set_horizontal(true)
-	_expect("piece stand: switches to the wide black lacquer tray in portrait", stand.surface_texture() == PieceStand.WIDE_SURFACE_TEXTURE)
-	stand.set_horizontal(false)
-	_expect("piece stand: switches back to the desktop tray on return to landscape", stand.surface_texture() == PieceStand.SURFACE_TEXTURE)
+	var table := Rect2(Vector2.ZERO, Background.TABLE.get_size())
+	_expect("piece stand: the edge fits on the wood texture", table.encloses(PieceStand.EDGE_REGION))
+	_expect("piece stand: starts with the inlay on an empty stand", stand._empty and PieceStand.INLAY.get_width() > 0)
+	for horizontal in [false, true]:
+		stand.set_horizontal(horizontal)
+		stand.is_board_flipped = false
+		var near := stand._wood_region()
+		stand.is_board_flipped = true
+		var far := stand._wood_region()
+		_expect("piece stand: both faces fit on the wood texture", table.encloses(near) and table.encloses(far))
+		_expect("piece stand: the two faces have different grain", near != far)
+		_expect("piece stand: uses a wide sample in portrait", (near.size.aspect() > 4.0) == horizontal)
 	stand.queue_free()
 
 

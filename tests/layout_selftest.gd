@@ -321,11 +321,19 @@ func _check_cell_input(main: Node2D) -> void:
 
 
 func _check_cover(main: Node2D, size: Vector2) -> void:
-	var tatami: TextureRect = main.background._tatami
-	var aspect := tatami.texture.get_size().aspect()
-	_expect("%s: tatami covers the entire screen" % size, tatami.get_rect().grow(0.01).encloses(Rect2(Vector2.ZERO, size)))
-	_expect("%s: tatami preserves its aspect ratio" % size, is_equal_approx(tatami.size.aspect(), aspect))
+	var wood: TextureRect = main.background._wood
+	_expect("%s: wood matches screen orientation" % size, wood.texture == (Background.PHONE_TABLE if size.y > size.x else Background.TABLE))
+	var aspect := wood.texture.get_size().aspect()
+	_expect("%s: wood covers the entire screen" % size, wood.get_rect().grow(0.01).encloses(Rect2(Vector2.ZERO, size)))
+	_expect("%s: wood preserves its aspect ratio" % size, is_equal_approx(wood.size.aspect(), aspect))
 	_expect("%s: shade matches the viewport" % size, main.background._shade.size == size)
+	var shade: GradientTexture2D = main.background._shade.texture
+	var middle := shade.gradient.sample(0.5).a
+	if size.y > size.x:
+		_expect("%s: darkens the area behind the opponent's status" % size, shade.gradient.sample(0.08).a > middle)
+	else:
+		_expect("%s: keeps the wood subdued beside the board" % size, middle > 0.5)
+		_expect("%s: shades both edges more than the middle" % size, shade.gradient.sample(0.0).a > middle and shade.gradient.sample(1.0).a > middle)
 
 
 func _check_piece_world(main: Node2D) -> void:
@@ -344,11 +352,9 @@ func _check_piece_world(main: Node2D) -> void:
 
 func _check_background(main: Node2D) -> void:
 	var background: Background = main.background
-	var shade: GradientTexture2D = background._shade.texture
 	_expect("background: draws behind the board", background.layer == -1)
-	_expect("background: tatami and shading ignore mouse input", background._tatami.mouse_filter == Control.MOUSE_FILTER_IGNORE and background._shade.mouse_filter == Control.MOUSE_FILTER_IGNORE)
-	_expect("background: samples the woven surface with mipmaps", background._tatami.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
-	_expect("background: shades the edges more than the middle", shade.gradient.colors[0].a > shade.gradient.colors[1].a and shade.gradient.colors[2].a > shade.gradient.colors[1].a)
+	_expect("background: wood and shading ignore mouse input", background._wood.mouse_filter == Control.MOUSE_FILTER_IGNORE and background._shade.mouse_filter == Control.MOUSE_FILTER_IGNORE)
+	_expect("background: samples the wood surface with mipmaps", background._wood.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
 	_check_cover(main, Vector2(1600, 900))
 	var clear_color: Color = ProjectSettings.get_setting("rendering/environment/defaults/default_clear_color")
 	_expect("background: window clears to dark brown", clear_color.is_equal_approx(Color("0c0704")))

@@ -82,6 +82,7 @@ func _check_full_trays(main: Node2D) -> void:
 						correct = correct and child.scale.is_equal_approx(Vector2(0.5, 0.5))
 						correct = correct and (child.rotation_degrees == 180.0) == stand.is_far_side()
 				_expect("full tray: shows all seven types with matching tap targets and orientation", kinds.size() == 7 and correct)
+				_expect("full tray: hides the inlay under pieces", not stand._empty)
 				var pawn_label: Label = stand._labels[PieceState.Type.PAWN]
 				_expect("full tray: counts all pawns including a two-digit total", pawn_label.visible and pawn_label.text == ("6" if stand.is_gote else "12"))
 				for kind in stand._labels:

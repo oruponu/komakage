@@ -3,16 +3,16 @@ class_name WaTheme
 extends RefCounted
 
 
-const SUMI = Color("160e0a")
+const SUMI = Color("1b0d07")
 const WASHI = Color("fff5df")
-const SUB_TEXT = Color("d6bfa7")
-const DISABLED_TEXT = Color("988677")
+const SUB_TEXT = Color("eed4b5")
+const DISABLED_TEXT = Color("ad927c")
 const GOLD = Color("fbd07a")
 const SHU = Color("b3311b")
 const RULE = Color("d4a86180")
 const GOTE_RATE = Color("76695f")
 const SENTE_RATE = Color("f2cf82")
-const CREST: Texture2D = preload("res://assets/images/yubae/crest.png")
+const CREST: Texture2D = preload("res://icon.svg")
 
 
 static var STRONG_FONT := _brush_font(0.32)
@@ -43,6 +43,15 @@ static func diamond(canvas: CanvasItem, center: Vector2, radius: float, color: C
 	canvas.draw_colored_polygon(points, color)
 
 
+static func draw_wood_light(canvas: CanvasItem, surface: Rect2, colors: PackedColorArray) -> void:
+	# Colors run clockwise from the top left.
+	var corners := PackedVector2Array([
+		surface.position, Vector2(surface.end.x, surface.position.y),
+		surface.end, Vector2(surface.position.x, surface.end.y),
+	])
+	canvas.draw_polygon(corners, colors)
+
+
 static func shadowed_box(color: Color, shadow: Color, blur: int, offset: Vector2) -> StyleBoxFlat:
 	var box := flat(color)
 	box.shadow_color = shadow
@@ -55,7 +64,7 @@ static func draw_panel_details(panel: Control) -> void:
 	var rect := Rect2(Vector2.ZERO, panel.size)
 	panel.draw_style_box(flat(Color.TRANSPARENT, RULE, 4), rect.grow(-8.0))
 	var lip := Rect2(4, panel.size.y, panel.size.x - 8, 7)
-	panel.draw_style_box(flat(Color("64170e"), Color.TRANSPARENT, 3), lip)
+	panel.draw_style_box(flat(Color("673010"), Color.TRANSPARENT, 3), lip)
 
 
 static func flat(face: Color, edge := Color.TRANSPARENT, radius := 5) -> StyleBoxFlat:
@@ -103,9 +112,9 @@ static func _button_style(theme: Theme, type: StringName, normal: StyleBox, hove
 static func _add_buttons(theme: Theme) -> void:
 	var pressed := flat(Color("422318"), GOLD)
 	_button_style(theme, &"Button",
-		_button_box(Color("33241d"), Color("120d0c"), Color("bc9055")),
+		_button_box(Color("432717"), Color("1b0c06"), Color("c48446")),
 		_button_box(Color("503424"), Color("26150e"), GOLD), pressed)
-	theme.set_stylebox(&"disabled", &"Button", flat(Color("211813dd"), Color("725735")))
+	theme.set_stylebox(&"disabled", &"Button", flat(Color("22120be6"), Color("725735")))
 	theme.set_stylebox(&"focus", &"Button", flat(Color.TRANSPARENT, WASHI))
 	theme.set_constant(&"h_separation", &"Button", 8)
 	for state: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
@@ -168,7 +177,7 @@ static func _add_panels(theme: Theme) -> void:
 	theme.set_stylebox(&"panel", &"PanelContainer", StyleBoxEmpty.new())
 	theme.set_stylebox(&"panel", &"Panel", StyleBoxEmpty.new())
 	theme.set_type_variation(&"HistoryPreview", &"Panel")
-	theme.set_stylebox(&"panel", &"HistoryPreview", flat(Color("0b060472"), Color.TRANSPARENT, 8))
+	theme.set_stylebox(&"panel", &"HistoryPreview", flat(Color("1a0904b9"), Color("e4a76145"), 5))
 	theme.set_type_variation(&"HistorySheet", &"Panel")
 	theme.set_type_variation(&"DialogPanel", &"PanelContainer")
 	var dialog := flat(SUMI, Color("d9ab61"), 9)

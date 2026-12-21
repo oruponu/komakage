@@ -61,7 +61,9 @@ func _ready() -> void:
 
 func _draw_crest() -> void:
 	var center := crest.size / 2
-	crest.draw_texture_rect(WaTheme.CREST, Rect2(center - Vector2(27, 27), Vector2(54, 54)), false)
+	crest.draw_set_transform(center, deg_to_rad(-4.0))
+	crest.draw_texture_rect(WaTheme.CREST, Rect2(-24, -24, 48, 48), false)
+	crest.draw_set_transform(Vector2.ZERO, 0.0)
 	for side in [-1, 1]:
 		crest.draw_line(center + Vector2(39 * side, 0), center + Vector2(153 * side, 0), WaTheme.RULE)
 

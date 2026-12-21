@@ -110,8 +110,11 @@ func _draw() -> void:
 	var rim := MARGIN / scale.x
 	var surface := Rect2(0, 0, board_width, board_height).grow(rim)
 	var face := surface.grow_side(SIDE_BOTTOM, 12.0 if scale.x == 1.0 else 16.0)
-	draw_style_box(WaTheme.shadowed_box(Color("4c250f"), Color("000000aa"), 36, Vector2(-12, 22)), face)
+	draw_style_box(WaTheme.shadowed_box(Color("4c250f"), Color("0d0200c4"), 35, Vector2(-21, 24)), face)
 	draw_texture_rect(SURFACE_TEXTURE, face, false)
+	WaTheme.draw_wood_light(self, face, PackedColorArray([
+		Color("dc581513"), Color("ffd16836"), Color("f8791719"), Color("83290538"),
+	]))
 
 	for col in range(GameConfig.BOARD_COLS + 1):
 		var start_pos := Vector2(col * GameConfig.GRID_SIZE, 0)

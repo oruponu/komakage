@@ -19,8 +19,8 @@ const DESK_SIZE = Vector2(318, 178)
 const WIDE_SIZE = Vector2(672, 94)
 const DESK_SLOT = Vector2(73, 76)
 const WIDE_SLOT = Vector2(92, 76)
-const SURFACE_TEXTURE: Texture2D = preload("res://assets/images/yubae/tray.png")
-const WIDE_SURFACE_TEXTURE: Texture2D = preload("res://assets/images/yubae/tray_wide.png")
+const INLAY: Texture2D = preload("res://assets/images/yubae/inlay.svg")
+const EDGE_REGION = Rect2(374, 534, 742, 14)
 const COUNT_SIZE = Vector2(32, 32)
 
 
@@ -44,19 +44,38 @@ func _draw() -> void:
 	var depth := 9.0 if is_horizontal else 15.0
 	var lip := depth * 0.5 if is_far_side() else depth
 	var surface := Rect2(Vector2.ZERO, size)
-	var texture := surface_texture()
-	var face := Rect2(Vector2.ZERO, size * 2.0)
-	var edge := Rect2(0, face.end.y, face.size.x, depth * 2.0)
-	draw_style_box(WaTheme.shadowed_box(Color("110905"), Color("000000bc"), 16, Vector2(-7, 10)), surface.grow(-2))
-	draw_texture_rect_region(texture, surface, face)
-	draw_texture_rect_region(texture, Rect2(0, size.y, size.x, lip), edge)
-	var diameter := 67.0 if is_horizontal else 98.0
-	var emblem := Vector2.ONE * diameter
-	draw_texture_rect(WaTheme.CREST, Rect2((size - emblem) / 2, emblem), false, Color(Color.WHITE, 0.5 if _empty else 0.105))
+	var foot := surface.grow_side(SIDE_BOTTOM, lip)
+	var edge := Rect2(2, size.y - 2, size.x - 4, lip)
+	var inner := surface.grow(-2.0)
+	draw_style_box(WaTheme.shadowed_box(Color("130601"), Color("080101ce"), 19, Vector2(-10, 13)), foot.grow(-1))
+	draw_style_box(WaTheme.flat(Color("311407"), Color("491e0c"), 4), foot)
+	draw_texture_rect_region(Background.TABLE, edge, EDGE_REGION, Color("b8836b"))
+	draw_style_box(WaTheme.flat(Color("8b4e24"), Color("54290e"), 4), surface)
+	draw_texture_rect_region(Background.TABLE, inner, _wood_region(), Color("d3dce5"))
+	WaTheme.draw_wood_light(self, inner, PackedColorArray([
+		Color("73291116"), Color("ffbb6835"), Color("91452512"), Color("13070026"),
+	]))
+	draw_line(Vector2(3, 1), Vector2(size.x - 3, 1), Color("fdb55b90"), 2.0, true)
+	draw_line(Vector2(size.x - 1, 2), Vector2(size.x - 1, size.y - 2), Color("ffbd69a1"), 1.5, true)
+	draw_line(Vector2(2, size.y - 1), Vector2(size.x - 2, size.y - 1), Color("b05d2980"), 1.5, true)
+	draw_rect(surface.grow(-6.5), Color("260d06b0"), false, 1.0, true)
+	draw_rect(surface.grow(-7.5), Color("ffbf6d41"), false, 1.0, true)
+	if _empty:
+		_draw_inlay(size * 0.5, 45.0 if is_horizontal else 66.0)
 
 
-func surface_texture() -> Texture2D:
-	return WIDE_SURFACE_TEXTURE if is_horizontal else SURFACE_TEXTURE
+func _wood_region() -> Rect2:
+	# Keep clear of the maple shadows in the table texture.
+	if is_horizontal:
+		return Rect2(258, 324 if is_far_side() else 505, 932, 131)
+	return Rect2(380, 275 if is_far_side() else 380, 742, 286)
+
+
+func _draw_inlay(center: Vector2, width: float) -> void:
+	var size := INLAY.get_size() * width / INLAY.get_width()
+	var target := Rect2(center - size * 0.5, size)
+	draw_texture_rect(INLAY, Rect2(target.position + Vector2(0, 1.4), size), false, Color("16070280"))
+	draw_texture_rect(INLAY, target, false, Color("ffcd7f75"))
 
 
 func is_far_side() -> bool:

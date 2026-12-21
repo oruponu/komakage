@@ -210,7 +210,7 @@ func _draw_toolbar() -> void:
 	if not is_portrait_layout:
 		return
 	var tools: BoxContainer = _screen.button_container
-	tools.draw_rect(Rect2(Vector2.ZERO, tools.size), Color("110b09ee"))
+	tools.draw_rect(Rect2(Vector2.ZERO, tools.size), Color("190c05eb"))
 	tools.draw_line(Vector2.ZERO, Vector2(tools.size.x, 0), WaTheme.RULE, 2.0)
 	for i in range(1, 4):
 		var x := tools.size.x * i / 4.0
