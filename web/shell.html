@@ -23,18 +23,42 @@
 		#splash {
 			position: fixed;
 			inset: 0;
-			display: grid;
-			place-items: center;
-			background: black;
+			background: #120603;
 			transition: opacity 250ms ease;
 		}
 
+		#splash::before {
+			content: "";
+			position: absolute;
+			inset: 0 0 0 auto;
+			width: min(100%, 208vh);
+			width: min(100%, 208dvh);
+			background:
+				linear-gradient(to right, #120603, #1206039e 30%, transparent 54%),
+				var(--landscape, none) 74% 85% / cover no-repeat;
+		}
+
+		/* Keep the lettering in the shade as the board fills the screen. See Splash._draw(). */
 		#art {
-			position: relative;
+			position: absolute;
+			left: 25%;
+			top: 50%;
+			transform: translate(-25%, -50%);
 			width: min(100vw, 177.7778vh);
 			width: min(100vw, 177.7778dvh);
 			aspect-ratio: 16 / 9;
-			background: var(--landscape) center / 100% 100%;
+		}
+
+		@media (min-aspect-ratio: 1/1) {
+			#art::before {
+				content: "";
+				position: absolute;
+				left: -5.5%;
+				top: 22%;
+				width: 59.5%;
+				height: 56%;
+				background: radial-gradient(ellipse 50% 50%, #120603e0 48%, #120603bd 62%, #1206033b 82%, #12060300);
+			}
 		}
 
 		#logo,
@@ -47,15 +71,25 @@
 
 		/* Delayed so that cached artwork appears without a flash of text. */
 		#fallback {
-			top: 40%;
+			top: 50%;
+			transform: translateY(-50%);
 			width: 100%;
-			font: 2rem serif;
+			font: clamp(2rem, 12vmin, 5rem) "Yu Mincho", serif;
 			text-align: center;
 			animation: appear 200ms 400ms both;
 		}
 
+		#fallback span {
+			display: block;
+			color: #f5cb85;
+			font-size: 0.4em;
+			letter-spacing: 0.35em;
+			padding-inline-start: 0.35em;
+		}
+
 		#fallback p {
 			font-size: 1rem;
+			margin: 2em 0 0;
 		}
 
 		@keyframes appear {
@@ -66,7 +100,7 @@
 
 		#logo {
 			left: 2.8125%;
-			top: 20.1111%;
+			top: 16%;
 			width: 46.2%;
 			aspect-ratio: 1540 / 888;
 			background: var(--logo) center / contain no-repeat;
@@ -74,7 +108,7 @@
 
 		#progress {
 			left: 16.5%;
-			top: 71.8889%;
+			top: 69%;
 			width: 18%;
 			aspect-ratio: 4;
 		}
@@ -132,11 +166,23 @@
 		}
 
 		@media (aspect-ratio < 1/1) {
+			#splash::before {
+				inset: auto 0 0;
+				height: min(100%, 300vw);
+				background:
+					linear-gradient(to bottom, #120603, #1206039e 30%, transparent 54%),
+					var(--portrait, none) 55% 65% / cover no-repeat;
+				/* Keep the shadow in frame until the king approaches the loading text. */
+				background-position-y: 0, min(0px, max(86%, 45dvh - 100vw));
+			}
+
 			#art {
+				left: 50%;
+				top: 22%;
+				transform: translate(-50%, -22%);
 				width: min(100vw, 56.25vh);
 				width: min(100vw, 56.25dvh);
 				aspect-ratio: 9 / 16;
-				background-image: var(--portrait);
 			}
 
 			#logo {
@@ -174,11 +220,13 @@
 	<canvas id="canvas">このブラウザーではゲームを表示できません。</canvas>
 	<div id="splash">
 		<div id="art">
-			<div id="logo" role="img" aria-label="将棋 王手箱（おうてばこ）"></div>
+			<div id="logo" role="img" aria-label="将棋 駒影（こまかげ）"></div>
 			<div id="progress" role="progressbar" aria-label="読み込み中" aria-valuemax="9"></div>
 		</div>
 		<div id="fallback" aria-hidden="true">
-			将棋 王手箱
+			<span>将棋</span>
+			駒影
+			<span>こまかげ</span>
 			<p>読み込み中</p>
 		</div>
 		<div id="notice" role="alert" hidden></div>
