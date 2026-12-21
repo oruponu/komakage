@@ -15,12 +15,42 @@ func _initialize() -> void:
 	await _check_rows(main)
 	await _check_scroll(main)
 	await _check_row_motion(main)
+	await _check_expanded_rows(main)
 
 	main.queue_free()
 	await process_frame
 
 	print("== history_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
 	quit(1 if _failures > 0 else 0)
+
+
+func _check_expanded_rows(main: Node2D) -> void:
+	var panel: MoveHistoryPanel = main.move_history_panel
+	var pitch := MoveHistoryPanel.ROW_HEIGHT + panel.history_list.get_theme_constant("separation")
+	for view in [Vector2(1600, 900), Vector2(1600, 955), Vector2(720, 1280), Vector2(720, 1558)]:
+		main.layout.apply(view.y > view.x, view)
+		panel.clear()
+		panel.add_game_start(0)
+		for index in range(1, 19):
+			panel.add_move(index, _make_record(main), null)
+		main.layout.set_history_open(true)
+		for frame in 3:
+			await process_frame
+		var bar := panel.history_scroll.get_v_scroll_bar()
+		_expect("%s: first and last rows complete at 18 moves" % view, _whole_latest_rows(bar, pitch))
+		if view == Vector2(1600, 900):
+			_expect("desktop: entries 4 through 18 fit completely", int(bar.value) == 4 * pitch and int(bar.page) == panel.rows_height(15))
+		for index in range(19, 65):
+			panel.add_move(index, _make_record(main), null)
+		for frame in 3:
+			await process_frame
+		_expect("%s: first and last rows complete at 64 moves" % view, _whole_latest_rows(bar, pitch))
+		main.layout.close_overlay()
+		await process_frame
+
+
+func _whole_latest_rows(bar: VScrollBar, pitch: int) -> bool:
+	return is_zero_approx(fmod(bar.value, pitch)) and is_equal_approx(bar.value + bar.page, bar.max_value)
 
 
 func _expect(label: String, condition: bool) -> void:

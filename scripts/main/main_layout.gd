@@ -145,7 +145,9 @@ func _fit_open_history() -> void:
 	if not is_history_open():
 		return
 	var history: MoveHistoryPanel = _screen.move_history_panel
-	history.size = Vector2(460, history.sheet_height(_last_visible_size.y - 100))
+	# A margin of 40 fits exactly 15 full rows on a 900-unit landscape screen.
+	var margin := 50.0 if is_portrait_layout else 40.0
+	history.size = Vector2(460, history.sheet_height(_last_visible_size.y - 2.0 * margin))
 	history.position = ((_last_visible_size - history.size) / 2.0).round()
 
 

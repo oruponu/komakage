@@ -12,6 +12,8 @@ const MOVE_COUNT_WIDTH = 52
 const ROW_SEPARATION = 22
 const ROW_HEIGHT = 46
 const VISIBLE_ROWS = 6
+const SHEET_MAX_ROWS = 20
+const SHEET_BOTTOM_PADDING = 24.0
 const CHEVRON: Texture2D = preload("res://assets/images/yubae/next.svg")
 const FADE_SEC = 0.2
 const SCROLL_SEC = 0.2
@@ -43,8 +45,12 @@ func rows_height(limit: int) -> int:
 
 
 func sheet_height(available_height: float) -> float:
-	var natural := history_scroll.offset_top + rows_height(20) + 24.0
-	return minf(maxf(natural, 184.0), available_height)
+	# Show only complete rows when the sheet opens at the latest move.
+	var padding := history_scroll.offset_top + SHEET_BOTTOM_PADDING
+	var gap := history_list.get_theme_constant("separation")
+	var capacity := floori((available_height - padding + gap) / (ROW_HEIGHT + gap))
+	var rows := rows_height(clampi(capacity, 0, SHEET_MAX_ROWS))
+	return minf(maxf(padding + rows, 184.0), available_height)
 
 
 func _draw() -> void:
@@ -60,7 +66,7 @@ func set_expanded(expanded: bool) -> void:
 	theme_type_variation = &"HistorySheet" if expanded else &""
 	queue_redraw()
 	history_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if expanded else ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	history_scroll.offset_bottom = -24.0 if expanded else -4.0
+	history_scroll.offset_bottom = -SHEET_BOTTOM_PADDING if expanded else -4.0
 	header.tooltip_text = "棋譜を閉じる" if expanded else "棋譜を開く"
 	header.queue_redraw()
 
