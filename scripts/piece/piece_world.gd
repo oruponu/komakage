@@ -77,6 +77,8 @@ func _add_shadow_layer(world: World3D) -> void:
 	_root_3d.add_child(shadow_catcher)
 
 	_shadow_camera = _create_camera(shadow_viewport, SHADOW_LAYER)
+	# With an orthogonal camera, the shadow map is stretched over the whole depth up to far.
+	_shadow_camera.far = CAMERA_HEIGHT + PieceLighting.SHADOW_DEPTH_MARGIN
 	shadow_sprite = _create_sprite(shadow_viewport, RESTING_Z_INDEX)
 	var material := CanvasItemMaterial.new()
 	material.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL

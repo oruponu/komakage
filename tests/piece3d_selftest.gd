@@ -121,6 +121,7 @@ func _check_world(main: Node2D) -> void:
 	world.sync()
 	world.sync()
 	var shadow_camera: Camera3D = world.shadow_viewport.get_camera_3d()
+	_expect("piece world: limits the shadow map to the depth that holds the pieces", is_equal_approx(shadow_camera.far, PieceWorld.CAMERA_HEIGHT + PieceLighting.SHADOW_DEPTH_MARGIN))
 	_expect("piece world: catches shadows only on the shadow layer", world.shadow_catcher.layers == PieceWorld.SHADOW_LAYER and shadow_camera.cull_mask == PieceWorld.SHADOW_LAYER and (world.resting_viewport.get_camera_3d().cull_mask & PieceWorld.SHADOW_LAYER) == 0 and (world.raised_viewport.get_camera_3d().cull_mask & PieceWorld.SHADOW_LAYER) == 0)
 	_expect("piece world: casts shadows only from a light seen by the shadow layer", world._shadow_light.shadow_enabled and world._shadow_light.layers == PieceWorld.SHADOW_LAYER and world._shadow_light.light_cull_mask == PieceWorld.SHADOW_LAYER and not world._light.shadow_enabled and (world._light.layers & PieceWorld.SHADOW_LAYER) == 0)
 	_expect("piece world: multiplies the shadow layer onto the board below the resting layer", (world.shadow_sprite.material as CanvasItemMaterial).blend_mode == CanvasItemMaterial.BLEND_MODE_MUL and world.shadow_sprite.z_index == PieceWorld.RESTING_Z_INDEX and world.shadow_sprite.get_index() < world.resting_sprite.get_index())
