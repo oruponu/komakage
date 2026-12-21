@@ -20,6 +20,7 @@ const HEADER_GAP = 12
 @onready var overlay: ColorRect = $Overlay
 @onready var panel: PanelContainer = $Overlay/PanelContainer
 @onready var crest: Control = $Overlay/PanelContainer/VBoxContainer/Crest
+@onready var warning_label: Label = $Overlay/PanelContainer/VBoxContainer/Warning
 @onready var message_label: Label = $Overlay/PanelContainer/VBoxContainer/MessageLabel
 @onready var yes_button: Button = $Overlay/PanelContainer/VBoxContainer/HBoxContainer/YesButton
 @onready var no_button: Button = $Overlay/PanelContainer/VBoxContainer/HBoxContainer/NoButton
@@ -53,7 +54,7 @@ func _ready() -> void:
 	_choice_box.hide()
 	var box := message_label.get_parent()
 	box.add_child(_choice_box)
-	box.move_child(_choice_box, message_label.get_index() + 1)
+	box.move_child(_choice_box, warning_label.get_index() + 1)
 	_add_header_row()
 	hide()
 
@@ -103,11 +104,11 @@ func ask_user_with_button_headers(message: String, yes_text: String, no_text: St
 	return await decided
 
 
-func ask_user_with_choices(message: String, row_labels: Array[String], rows: Array, selected: Array[int], yes_text: String, no_text: String, is_destructive: bool = false) -> Array[int]:
+func ask_user_with_choices(message: String, row_labels: Array[String], rows: Array, selected: Array[int], yes_text: String, no_text: String, is_destructive: bool = false, warning: String = "") -> Array[int]:
 	_choice_box.show()
 	_clear_button_headers()
 	_set_choices(row_labels, rows, selected)
-	_open(message, yes_text, no_text, is_destructive)
+	_open(message, yes_text, no_text, is_destructive, warning)
 	var result: bool = await decided
 	var chosen: Array[int] = []
 	if not result:
@@ -160,7 +161,9 @@ func _clear_button_headers() -> void:
 			child.queue_free()
 
 
-func _open(message: String, yes_text: String, no_text: String, is_destructive: bool) -> void:
+func _open(message: String, yes_text: String, no_text: String, is_destructive: bool, warning: String = "") -> void:
+	warning_label.text = warning
+	warning_label.visible = not warning.is_empty()
 	message_label.add_theme_font_size_override("font_size", 27 if message.contains("\n") else 34)
 	message_label.text = message
 	yes_button.text = yes_text

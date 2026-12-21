@@ -119,7 +119,8 @@ func _on_new_game_button_pressed() -> void:
 	layout.close_overlay()
 	input_controller.cancel_holding()
 
-	var chosen: MatchSettings = await game_dialogs.request_new_game(settings)
+	var ongoing := is_game_active and not game_state.move_history.is_empty()
+	var chosen: MatchSettings = await game_dialogs.request_new_game(settings, ongoing)
 	if chosen == null:
 		return
 

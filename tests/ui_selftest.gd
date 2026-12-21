@@ -123,6 +123,10 @@ func _check_dialog() -> void:
 	await process_frame
 	_expect("result: the longest reason fits in portrait with space at each edge", dialog.panel.size.x <= 680)
 	dialog._on_yes_pressed()
+	dialogs.request_new_game(two_player, true)
+	await process_frame
+	_expect("new game: explains replacement when a match is in progress", dialog.warning_label.is_visible_in_tree() and not dialog.warning_label.text.is_empty())
+	dialog._on_no_pressed()
 	var current := MatchSettings.new()
 	current.ai_level = AiLevel.Level.NORMAL
 	var chosen := [null]
@@ -137,7 +141,7 @@ func _check_dialog() -> void:
 	_expect("choice button: keeps the 64px minimum height when the Yes/No minimum height changes", dialog.choice_button(1, 0).custom_minimum_size.y == 64.0)
 	_expect("choice button: aligns the left edges of the first choice in each row", is_equal_approx(dialog.choice_button(0, 0).global_position.x, dialog.choice_button(1, 0).global_position.x) and is_equal_approx(dialog.choice_button(1, 0).global_position.x, dialog.choice_button(2, 0).global_position.x))
 	_expect("dialog: uses DangerButton for the Start button for a new game", dialog.yes_button.theme_type_variation == &"DangerButton")
-	_expect("dialog: sets the new-game message and the Start and No button texts", dialog.message_label.text == "新 規 対 局" and dialog.yes_button.text == "はじめる" and dialog.no_button.text == "戻る")
+	_expect("dialog: sets the new-game message and the Start and No button texts", dialog.message_label.text == "新 規 対 局" and dialog.yes_button.text == "はじめる" and dialog.no_button.text == "戻る" and not dialog.warning_label.visible)
 	_expect("dialog: shows vs-AI and two-player modes in that order in row 1 for a new game", names.call(0, 2) == ["AIと対局", "ふたりで対局"] and _row_shown(dialog, 0))
 	_expect("dialog: shows sente and gote in that order in row 2 for a new game", names.call(1, 2) == ["先手", "後手"] and _row_shown(dialog, 1))
 	_expect("dialog: shows strong, normal and weak levels in that order in row 3 for a new game", names.call(2, 3) == ["つよい", "ふつう", "よわい"] and _row_shown(dialog, 2))

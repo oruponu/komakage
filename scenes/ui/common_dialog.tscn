@@ -43,6 +43,13 @@ theme_override_font_sizes/font_size = 34
 horizontal_alignment = 1
 vertical_alignment = 1
 
+[node name="Warning" type="Label" parent="Overlay/PanelContainer/VBoxContainer" unique_id=1882804165]
+visible = false
+layout_mode = 2
+theme_type_variation = &"SubLabel"
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+
 [node name="HBoxContainer" type="HBoxContainer" parent="Overlay/PanelContainer/VBoxContainer" unique_id=1462187709]
 layout_mode = 2
 theme_override_constants/separation = 24
