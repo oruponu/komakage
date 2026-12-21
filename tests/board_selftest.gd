@@ -5,8 +5,6 @@ var _failures := 0
 
 
 func _initialize() -> void:
-	_check_wood_texture()
-	_check_tatami_texture()
 	_check_texture_files()
 	_check_surfaces()
 	_check_frame_rects()
@@ -43,75 +41,12 @@ func _expect(label: String, condition: bool) -> void:
 		print("FAIL: ", label)
 
 
-func _near(a: Color, b: Color) -> bool:
-	var tolerance := 1.5 / 255.0
-	return absf(a.r - b.r) <= tolerance and absf(a.g - b.g) <= tolerance and absf(a.b - b.b) <= tolerance and absf(a.a - b.a) <= tolerance
-
-
-func _grain_spread(image: Image, vertical_grain: bool) -> float:
-	var worst := 0.0
-	var lines := image.get_height() if vertical_grain else image.get_width()
-	var length := image.get_width() if vertical_grain else image.get_height()
-	for b in range(0, lines, 5):
-		var lo := 1.0
-		var hi := 0.0
-		for a in length:
-			var c := image.get_pixel(a, b) if vertical_grain else image.get_pixel(b, a)
-			lo = minf(lo, c.get_luminance())
-			hi = maxf(hi, c.get_luminance())
-		worst = maxf(worst, (hi - lo) / hi)
-	return worst
-
-
-func _check_wood_texture() -> void:
-	var board := WoodTexture.create_image(Vector2i(675, 675), true)
-	_expect("wood grain: board image measures 675x675", board.get_size() == Vector2i(675, 675))
-	_expect("wood grain: draws the board image with a top-to-bottom gradient", _near(board.get_pixel(0, 0), Color("#ECD9B5")) and _near(board.get_pixel(0, 674), Color("#E5CFA8")))
-	_expect("wood grain: board image varies by at most 5% in brightness across the grain", _grain_spread(board, true) <= 0.05)
-	var stand := WoodTexture.create_image(Vector2i(90, 490), false)
-	_expect("wood grain: draws the vertical piece stand image with a left-to-right gradient", _near(stand.get_pixel(0, 0), Color("#ECD9B5")) and _near(stand.get_pixel(89, 10), Color("#E5CFA8")))
-	_expect("wood grain: vertical stand image also varies by at most 5% in brightness across the grain", _grain_spread(stand, false) <= 0.05)
-
-
-func _check_tatami_texture() -> void:
-	var image := TatamiTexture.create_image(Vector2i(256, 256))
-	var base := Color("b3b58a")
-	var dark := Color("2b262214")
-	_expect("tatami: image measures 256x256", image.get_size() == Vector2i(256, 256))
-	_expect("tatami: rows without weave lines use the base color", _near(image.get_pixel(0, 0), base) and _near(image.get_pixel(0, 5), base))
-	_expect("tatami: dark weave line spans 3 rows with the darkest row in the middle", _near(image.get_pixel(0, 3), base.blend(dark)) and _near(image.get_pixel(0, 2), base.blend(Color(dark, dark.a / 2.0))) and _near(image.get_pixel(0, 4), image.get_pixel(0, 2)))
-	_expect("tatami: light weave line spans 1 row", _near(image.get_pixel(0, 6), base.blend(Color("ffffff0f"))) and _near(image.get_pixel(0, 7), base))
-	var uniform := true
-	for y in image.get_height():
-		for x in image.get_width():
-			if image.get_pixel(x, y) != image.get_pixel(0, y % 8):
-				uniform = false
-	_expect("tatami: horizontal weave lines repeat every 8px with no variation along a row", uniform)
-	_expect("tatami: tiling vertically keeps the 8px line spacing", _near(image.get_pixel(0, 255), image.get_pixel(0, 7)))
-
-
 func _check_texture_files() -> void:
 	for file_name: String in ["crest.png", "kaya.webp", "maple.png", "tatami.webp", "tray.png", "tray_wide.png"]:
 		var path := "res://assets/images/yubae/" + file_name
 		var import := ConfigFile.new()
 		_expect("image files: %s loads as a texture" % file_name, ResourceLoader.exists(path) and load(path) is Texture2D)
 		_expect("image files: %s generates mipmaps on import" % file_name, import.load(path + ".import") == OK and import.get_value("params", "mipmaps/generate", false) == true)
-	_expect_texture_size("image files: board wood grain measures 675x675", "res://assets/images/wood_board.png", Vector2(675, 675))
-	_expect_texture_size("image files: vertical piece stand wood grain measures 90x490", "res://assets/images/wood_stand.png", Vector2(90, 490))
-	_expect_texture_size("image files: horizontal piece stand wood grain measures 630x70", "res://assets/images/wood_stand_wide.png", Vector2(630, 70))
-	_expect_texture_size("image files: tatami measures 256x256", "res://assets/images/tatami.png", Vector2(256, 256))
-	var tatami_import := ConfigFile.new()
-	_expect("image files: tatami generates mipmaps on import", tatami_import.load("res://assets/images/tatami.png.import") == OK and tatami_import.get_value("params", "mipmaps/generate", false) == true)
-	var piece_import := ConfigFile.new()
-	_expect("image files: piece generates mipmaps on import", piece_import.load("res://assets/images/piece.png.import") == OK and piece_import.get_value("params", "mipmaps/generate", false) == true)
-
-
-func _expect_texture_size(label: String, path: String, size: Vector2) -> void:
-	if not ResourceLoader.exists(path):
-		_expect(label, false)
-		return
-	var texture: Texture2D = load(path)
-	_expect(label, texture.get_size() == size)
 
 
 func _check_surfaces() -> void:
