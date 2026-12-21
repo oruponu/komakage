@@ -4,21 +4,31 @@ extends RefCounted
 
 
 const THICKNESS = 28.0
-const BEVEL = 3.0
-const SIDE_COLOR = Color("ac7b3e")
+const BEVEL = 2.2
+const SIDE_COLOR = Color("a45c25")
 const HALF_WIDTH = 63.0
-const FACE_TEXTURE: Texture2D = preload("res://assets/images/piece.png")
+const FACE_TEXTURE: Texture2D = preload("res://assets/images/yubae/maple.png")
 const UV_SIZE = 128.0
 
 
 static var OUTLINE := PackedVector2Array([Vector2(0, -64), Vector2(43, -51), Vector2(63, 63), Vector2(-63, 63), Vector2(-43, -51)])
 static var _mesh: ArrayMesh = null
+static var _far_face: StandardMaterial3D
 
 
 static func get_mesh() -> ArrayMesh:
 	if _mesh == null:
 		_mesh = _build_mesh()
 	return _mesh
+
+
+# Keeps the light in the texture on the same edge of both players' pieces.
+static func far_face() -> StandardMaterial3D:
+	if _far_face == null:
+		_far_face = _face_material()
+		_far_face.uv1_scale = Vector3(-1, -1, 1)
+		_far_face.uv1_offset = Vector3(1, 1, 0)
+	return _far_face
 
 
 static func _inset_outline() -> PackedVector2Array:
@@ -89,7 +99,8 @@ static func _add_triangle(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3,
 	for point: Vector3 in points:
 		tool.set_normal(normal)
 		if textured:
-			tool.set_uv(Vector2(point.x / UV_SIZE + 0.5, point.z / UV_SIZE + 0.5))
+			# Mirror U to keep the same edge lit after a flip.
+			tool.set_uv(Vector2(point.x * normal.y / UV_SIZE + 0.5, point.z / UV_SIZE + 0.5))
 		tool.add_vertex(point)
 
 

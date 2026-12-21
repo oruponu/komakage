@@ -3,11 +3,11 @@ class_name PieceLighting
 extends RefCounted
 
 
-const LIGHT_DIRECTION = Vector3(2, -14, 4)
-const LIGHT_ENERGY = 0.6
-const AMBIENT_ENERGY = 0.45
+const LIGHT_DIRECTION = Vector3(-4, -14, 7.5)
+const LIGHT_ENERGY = 0.72
+const AMBIENT_ENERGY = 0.36
 const SHADOW_LIGHT_ENERGY = 1.0
-const SHADOW_TINT = Color(0.67, 0.64, 0.62)
+const SHADOW_TINT = Color(0.34, 0.27, 0.21)
 const SHADOW_DEPTH_MARGIN = 100.0
 const SHADOW_MAP_SIZE = 2048
 

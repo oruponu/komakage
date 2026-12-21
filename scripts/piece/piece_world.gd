@@ -13,6 +13,8 @@ const MAX_DEVICE_SCALE = 2.0
 const MSAA = Viewport.MSAA_4X
 const CAMERA_HEIGHT = 1000.0
 const SHADOW_LAYER_SCALE = 0.5
+# A shallow oblique view reveals the wooden edges while keeping the grid square.
+const EDGE_VIEW = Transform3D(Vector3.RIGHT, Vector3(0.05, 1, -0.26), Vector3.BACK, Vector3(0, 0, 2))
 
 
 var resting_viewport: SubViewport
@@ -26,6 +28,7 @@ var _resting_camera: Camera3D
 var _raised_camera: Camera3D
 var _shadow_camera: Camera3D
 var _root_3d: Node3D
+var _piece_space := Node3D.new()
 var _light: DirectionalLight3D
 var _shadow_light: DirectionalLight3D
 var _bodies: Dictionary = {}
@@ -43,6 +46,8 @@ func _init() -> void:
 
 	_root_3d = Node3D.new()
 	resting_viewport.add_child(_root_3d)
+	_piece_space.transform = EDGE_VIEW
+	_root_3d.add_child(_piece_space)
 	_light = PieceLighting.add_light(_root_3d)
 	_light.layers = RESTING_LAYER | RAISED_LAYER
 
@@ -95,7 +100,7 @@ func track(piece: Piece) -> void:
 	body.set_render_layer(RESTING_LAYER)
 	if piece.state != null:
 		body.set_state(piece.state)
-	_root_3d.add_child(body)
+	_piece_space.add_child(body)
 	_bodies[piece] = body
 	_body_layers[piece] = RESTING_LAYER
 	_dirty_layers |= RESTING_LAYER
@@ -139,6 +144,10 @@ func _sync_body(piece: Piece, body: PieceBody, last_layer: int) -> int:
 
 	body.visible = piece.is_inside_tree() and piece.is_visible_in_tree() and piece.state != null
 	if body.visible:
+		var far_side := cos(piece.global_rotation) < 0.0
+		if body.far_side != far_side:
+			body.far_side = far_side
+			changed = true
 		if body.front_label.text != Piece.face_text(piece.state, false) or body.back_label.text != Piece.face_text(piece.state, true):
 			body.set_state(piece.state)
 			changed = true

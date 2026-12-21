@@ -4,12 +4,28 @@ extends Node3D
 
 
 const LIFT_HEIGHT = 10.0
-const FONT_SIZE = 64
+const FONT_SIZE = 79
+# Flips and landings assume uniform piece thickness.
+const FOOTPRINTS = {
+	PieceState.Type.PAWN: Vector2(0.76, 0.87),
+	PieceState.Type.LANCE: Vector2(0.78, 0.9),
+	PieceState.Type.KNIGHT: Vector2(0.79, 0.91),
+	PieceState.Type.SILVER: Vector2(0.83, 0.95),
+	PieceState.Type.GOLD: Vector2(0.84, 0.96),
+	PieceState.Type.BISHOP: Vector2(0.87, 0.98),
+	PieceState.Type.ROOK: Vector2(0.87, 0.99),
+	PieceState.Type.KING: Vector2(0.89, 1.0),
+}
 const LABEL_GAP = 0.5
 
 
 var front_label: Label3D
 var back_label: Label3D
+var far_side := false:
+	set(value):
+		if far_side != value:
+			far_side = value
+			_mesh_instance.set_surface_override_material(0, PieceMesh.far_face() if far_side else null)
 var _mesh_instance: MeshInstance3D
 var _shadow_caster: MeshInstance3D
 
@@ -33,6 +49,11 @@ func _init() -> void:
 
 
 func set_state(state: PieceState) -> void:
+	var footprint: Vector2 = FOOTPRINTS[state.piece_type]
+	_mesh_instance.scale = Vector3(footprint.x, 1.0, footprint.y)
+	_shadow_caster.scale = _mesh_instance.scale
+	front_label.font_size = roundi(FONT_SIZE * footprint.y)
+	back_label.font_size = front_label.font_size
 	front_label.text = Piece.face_text(state, false)
 	front_label.modulate = Color.BLACK
 	back_label.text = Piece.face_text(state, true)
@@ -51,9 +72,10 @@ func shows_back() -> bool:
 
 func _create_label(label_transform: Transform3D) -> Label3D:
 	var label := Label3D.new()
-	label.font = load(ProjectSettings.get_setting("gui/theme/custom_font"))
+	label.font = WaTheme.STRONG_FONT
 	label.font_size = FONT_SIZE
 	label.pixel_size = 1.0
+	label.offset.y = -3.0
 	label.shaded = true
 	label.outline_size = 0
 	label.transform = label_transform

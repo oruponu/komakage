@@ -11,14 +11,27 @@ func _initialize() -> void:
 	_expect("piece mesh: returns the same mesh every time", PieceMesh.get_mesh() == PieceMesh.get_mesh())
 	_expect("piece mesh: has a wood face surface and a side surface", PieceMesh.get_mesh().get_surface_count() == 2)
 
+	var arrays := PieceMesh.get_mesh().surface_get_arrays(0)
+	var is_uv_aligned := true
+	for i in arrays[Mesh.ARRAY_VERTEX].size():
+		var vertex: Vector3 = arrays[Mesh.ARRAY_VERTEX][i]
+		var seen_x := vertex.x * signf(vertex.y)
+		if absf(arrays[Mesh.ARRAY_TEX_UV][i].x - (seen_x / PieceMesh.UV_SIZE + 0.5)) > 0.001:
+			is_uv_aligned = false
+	_expect("piece mesh: lights the front and the flipped back from the same side", is_uv_aligned)
+
 	var body := PieceBody.new()
 	root.add_child(body)
 	body.set_state(PieceState.new(PieceState.Type.PAWN))
 	_expect("piece body: shows the default character on the front and the promoted one on the back", body.front_label.text == "歩" and body.back_label.text == "と")
 	_expect("piece body: draws the front in black and the back in crimson", body.front_label.modulate == Color.BLACK and body.back_label.modulate == Piece.PROMOTED_TEXT_COLOR)
+	var pawn_scale := body._mesh_instance.scale
+	var pawn_font_size := body.front_label.font_size
 	var gote_king := PieceState.new(PieceState.Type.KING)
 	gote_king.is_gote = true
 	body.set_state(gote_king)
+	_expect("piece body: scales up the width and face of the king", body._mesh_instance.scale.x > pawn_scale.x and body.front_label.font_size > pawn_font_size)
+	_expect("piece body: fits the shadow to the piece", body._shadow_caster.scale == body._mesh_instance.scale)
 	_expect("piece body: shows the gote king character and leaves the back blank", body.front_label.text == "王" and body.back_label.text == "")
 	_expect("piece body: lays the front character on the top face and the back one under the bottom face", body.front_label.position.y > PieceMesh.THICKNESS / 2.0 and body.back_label.position.y < -PieceMesh.THICKNESS / 2.0)
 	_expect("piece body: draws characters without an outline", body.front_label.outline_size == 0 and body.back_label.outline_size == 0)
@@ -47,7 +60,7 @@ func _initialize() -> void:
 
 	var light_parent := Node3D.new()
 	var light := PieceLighting.add_light(light_parent)
-	_expect("piece lighting: shines from the upper left toward the lower right", (-light.basis.z).is_equal_approx(PieceLighting.LIGHT_DIRECTION.normalized()))
+	_expect("piece lighting: shines from the upper right toward the lower left", (-light.basis.z).is_equal_approx(PieceLighting.LIGHT_DIRECTION.normalized()) and light.basis.z.x > 0.0 and light.basis.z.z < 0.0)
 	_expect("piece lighting: lights the shadow side with ambient light", is_equal_approx(PieceLighting.create_environment().ambient_light_energy, PieceLighting.AMBIENT_ENERGY))
 
 	var loose := Piece.new()
@@ -95,6 +108,17 @@ func _check_world(main: Node2D) -> void:
 	var gote: Piece = main.board_view._node_for(main.game_state.get_piece(4, 2))
 	world.sync()
 	_expect("piece world: turns a gote body around", world.body_for(gote).basis.x.x < 0.0)
+	_expect("piece world: uses the far face only for a turned piece", world.body_for(gote).far_side and not body.far_side)
+	gote.state.is_gote = false
+	world.sync()
+	_expect("piece world: keeps the face of a captured piece until it turns", world.body_for(gote).far_side)
+	gote.refresh_display()
+	world.sync()
+	_expect("piece world: switches the face once a captured piece has turned", not world.body_for(gote).far_side)
+	gote.state.is_gote = true
+	gote.refresh_display()
+	world.sync()
+	world.sync()
 	world.sync()
 	var shadow_camera: Camera3D = world.shadow_viewport.get_camera_3d()
 	_expect("piece world: catches shadows only on the shadow layer", world.shadow_catcher.layers == PieceWorld.SHADOW_LAYER and shadow_camera.cull_mask == PieceWorld.SHADOW_LAYER and (world.resting_viewport.get_camera_3d().cull_mask & PieceWorld.SHADOW_LAYER) == 0 and (world.raised_viewport.get_camera_3d().cull_mask & PieceWorld.SHADOW_LAYER) == 0)

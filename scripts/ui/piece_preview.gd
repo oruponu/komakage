@@ -47,7 +47,7 @@ func _ready() -> void:
 	state.is_promoted = _is_promoted
 	body.set_state(state)
 	var flip_angle := PI if _is_promoted else 0.0
-	body.transform = PieceBody.body_transform(Transform2D(0.0, Vector2.ONE * PIECE_SCALE, 0.0, Vector2.ZERO), 0.0, flip_angle)
+	body.transform = PieceWorld.EDGE_VIEW * PieceBody.body_transform(Transform2D(0.0, Vector2.ONE * PIECE_SCALE, 0.0, Vector2.ZERO), 0.0, flip_angle)
 
 	var texture_rect := TextureRect.new()
 	texture_rect.texture = viewport.get_texture()

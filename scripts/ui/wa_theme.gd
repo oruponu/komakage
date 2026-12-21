@@ -34,6 +34,16 @@ const BUTTON_SHADOW_INSET = 3
 const DISABLED_ALPHA = 0.6
 
 
+static var STRONG_FONT := _brush_font(0.32)
+
+
+static func _brush_font(weight: float) -> FontVariation:
+	var font := FontVariation.new()
+	font.base_font = preload("res://assets/fonts/YujiSyuku-Regular.ttf")
+	font.variation_embolden = weight
+	return font
+
+
 static func create() -> Theme:
 	var theme := Theme.new()
 	_add_buttons(theme)
