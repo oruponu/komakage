@@ -43,7 +43,7 @@ else
 fi
 
 mkdir -p "$out"
-"$cxx" -std=c++23 -O3 "-DRYORAN_BUILD_NAME=\"$name\"" -I"$source_root/extension_src/src" \
+"$cxx" -std=c++23 -O3 "-DOUTEBAKO_BUILD_NAME=\"$name\"" -I"$source_root/extension_src/src" \
 	"${sources[@]}" "$repo/extension_src/test/usi_main.cpp" "$repo/extension_src/test/usi_protocol.cpp" \
 	${link_flags[@]+"${link_flags[@]}"} -o "$out/shogi_usi.exe"
 cp "$source_root/assets/data/zobrist_params.bin" "$out/"
