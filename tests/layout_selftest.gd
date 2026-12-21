@@ -127,8 +127,7 @@ func _check_fit(main: Node2D, size: Vector2) -> void:
 	_expect("%s: turn cards and last-move panel share one row 40px from the top" % size, rects["gote turn card"].position.y == 40.0 and rects["sente turn card"].position.y == 40.0 and rects["last-move panel"].position.y == 40.0)
 	_expect("%s: turn cards measure 190x80" % size, rects["gote turn card"].size == Vector2(190, 80) and rects["sente turn card"].size == Vector2(190, 80))
 	_expect("%s: last-move panel measures 275x80" % size, rects["last-move panel"].size == Vector2(275, 80))
-	_expect("%s: background covers the screen" % size, main.background._tatami.size == size and main.background._light.size == size)
-	_expect("%s: light is centered on the board" % size, _light_center(main).is_equal_approx(_board_center(main)))
+	_check_cover(main, size)
 
 
 func _check_button_heights(main: Node2D, height: float) -> void:
@@ -219,21 +218,19 @@ func _check_wide(main: Node2D, snapshot: Dictionary) -> void:
 		var now := _snapshot(main)
 		for key in ["board", "sente_stand", "gote_stand", "history_position", "buttons_position", "win_rate_bar", "sente_card", "gote_card"]:
 			_expect("%s: %s shifts with the 1600x900 layout to stay centered" % [size, key], now[key] == snapshot[key] + offset)
-		_expect("%s: background covers the screen" % size, main.background._tatami.size == size and main.background._light.size == size)
-		_expect("%s: light is centered on the board" % size, _light_center(main).is_equal_approx(_board_center(main)))
+		_check_cover(main, size)
 		var event := InputEventMouseButton.new()
 		event.position = main.board.position + Vector2(35 + 70 * 2, 35 + 70 * 6)
 		_expect("%s: a click at a square's center maps to that square" % size, main._tap_coord(event) == Vector2i(2, 6))
 		_expect("%s: button hit area shifts to the center as well" % size, main.button_container.get_global_rect().position == Vector2(75, 330) + offset)
 
 
-func _board_center(main: Node2D) -> Vector2:
-	return main.board.position + Vector2(315, 315)
-
-
-func _light_center(main: Node2D) -> Vector2:
-	var light: GradientTexture2D = main.background._light.texture
-	return light.fill_from * main.background._light.size
+func _check_cover(main: Node2D, size: Vector2) -> void:
+	var tatami: TextureRect = main.background._tatami
+	var aspect := tatami.texture.get_size().aspect()
+	_expect("%s: tatami covers the entire screen" % size, tatami.get_rect().grow(0.01).encloses(Rect2(Vector2.ZERO, size)))
+	_expect("%s: tatami preserves its aspect ratio" % size, is_equal_approx(tatami.size.aspect(), aspect))
+	_expect("%s: shade matches the viewport" % size, main.background._shade.size == size)
 
 
 func _check_piece_world(main: Node2D) -> void:
@@ -252,18 +249,14 @@ func _check_piece_world(main: Node2D) -> void:
 
 func _check_background(main: Node2D) -> void:
 	var background: Background = main.background
-	var light: GradientTexture2D = background._light.texture
+	var shade: GradientTexture2D = background._shade.texture
 	_expect("background: draws behind the board", background.layer == -1)
-	_expect("background: tatami and light ignore mouse input", background._tatami.mouse_filter == Control.MOUSE_FILTER_IGNORE and background._light.mouse_filter == Control.MOUSE_FILTER_IGNORE)
-	_expect("background: tiles the tatami and shrinks it with mipmaps", background._tatami.stretch_mode == TextureRect.STRETCH_TILE and background._tatami.texture_repeat == CanvasItem.TEXTURE_REPEAT_ENABLED and background._tatami.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
-	_expect("background: light is bright at the center, clear at 55% and dark at the rim", light.fill == GradientTexture2D.FILL_RADIAL and light.gradient.offsets == PackedFloat32Array([0.0, 0.55, 0.5501, 1.0]) and light.gradient.colors == PackedColorArray([Color("fff6dc1f"), Color("fff6dc00"), Color("2b262200"), Color("2b262224")]))
-	_expect("background: light radius is sqrt(2)/2 of each visible side", is_equal_approx((light.fill_to - light.fill_from).x, sqrt(0.5)) and is_zero_approx((light.fill_to - light.fill_from).y))
-	_expect("landscape: background covers 1600x900", background._tatami.position == Vector2.ZERO and background._tatami.size == Vector2(1600, 900) and background._light.size == Vector2(1600, 900))
-	_expect("landscape: light is centered on the board", _light_center(main).is_equal_approx(_board_center(main)))
+	_expect("background: tatami and shading ignore mouse input", background._tatami.mouse_filter == Control.MOUSE_FILTER_IGNORE and background._shade.mouse_filter == Control.MOUSE_FILTER_IGNORE)
+	_expect("background: samples the woven surface with mipmaps", background._tatami.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
+	_expect("background: shades the edges more than the middle", shade.gradient.colors[0].a > shade.gradient.colors[1].a and shade.gradient.colors[2].a > shade.gradient.colors[1].a)
+	_check_cover(main, Vector2(1600, 900))
 	var clear_color: Color = ProjectSettings.get_setting("rendering/environment/defaults/default_clear_color")
-	var tatami := Color("b3b58a")
-	var tolerance := 1.5 / 255.0
-	_expect("background: window clear color matches the tatami", absf(clear_color.r - tatami.r) <= tolerance and absf(clear_color.g - tatami.g) <= tolerance and absf(clear_color.b - tatami.b) <= tolerance and clear_color.a == 1.0)
+	_expect("background: window clears to dark brown", clear_color.is_equal_approx(Color("0c0704")))
 
 
 func _check_deferred_update(main: Node2D) -> void:

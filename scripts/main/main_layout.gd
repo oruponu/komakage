@@ -136,7 +136,7 @@ func apply(portrait: bool, visible_size: Vector2) -> void:
 		_apply_portrait(visible_size)
 	else:
 		_apply_landscape(visible_size)
-	_background.fit(visible_size, _board.position + Vector2.ONE * GameConfig.GRID_SIZE * GameConfig.BOARD_COLS / 2.0)
+	_background.fit(visible_size)
 	_piece_world.fit(visible_size)
 
 	if changed:
