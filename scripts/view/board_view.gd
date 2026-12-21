@@ -99,7 +99,8 @@ func release(state: PieceState, immediate: bool = false) -> void:
 
 
 func position_of(state: PieceState) -> Vector2:
-	return _board.to_local(_node_for(state).global_position)
+	var piece := _node_for(state)
+	return piece.position if piece.get_parent() == _board else _board.to_local(piece.global_position)
 
 
 func place_piece(state: PieceState) -> void:
@@ -130,7 +131,7 @@ func drop_piece(state: PieceState) -> void:
 	var source_stand := piece.get_parent()
 
 	piece.set_held(false, false)
-	piece.reparent(_board)
+	piece.move_to_parent(_board)
 	piece.visible = true
 
 	if source_stand is PieceStand:
@@ -158,7 +159,7 @@ func revive_piece(state: PieceState) -> void:
 	var piece := _node_for(state)
 	var source_stand := piece.get_parent()
 
-	piece.reparent(_board)
+	piece.move_to_parent(_board)
 	piece.visible = true
 	piece.stop_motion()
 

@@ -92,6 +92,13 @@ func _process(_delta: float) -> void:
 		global_position = get_global_mouse_position()
 
 
+func move_to_parent(parent: Node2D) -> void:
+	# The board and piece stands use different scales.
+	var origin := global_position
+	reparent(parent, false)
+	global_position = origin
+
+
 func set_held(held: bool, follows: bool) -> void:
 	is_held = held
 	follows_mouse = held and follows

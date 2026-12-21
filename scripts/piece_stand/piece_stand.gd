@@ -70,7 +70,7 @@ func set_horizontal(value: bool) -> void:
 
 
 func add_piece(piece: Piece, immediate: bool = false) -> void:
-	piece.reparent(self)
+	piece.move_to_parent(self)
 
 	move_child(piece, 0)
 
