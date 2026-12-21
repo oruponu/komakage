@@ -34,7 +34,7 @@ class UsiEngineTest(unittest.TestCase):
         result = run_engine(["usi", "isready", "quit"])
         lines = result.stdout.splitlines()
         self.assertEqual(result.returncode, 0)
-        self.assertTrue(lines[0].startswith("id name outebako "))
+        self.assertTrue(lines[0].startswith("id name komakage "))
         self.assertIn("usiok", lines)
         self.assertEqual(lines[-1], "readyok")
 

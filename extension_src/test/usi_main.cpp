@@ -21,11 +21,11 @@
 // Engines built from commits before the NNUE net have no nnue.hpp
 #if __has_include("nnue.hpp")
 #include "nnue.hpp"
-#define OUTEBAKO_HAS_NNUE 1
+#define KOMAKAGE_HAS_NNUE 1
 #endif
 
-#ifndef OUTEBAKO_BUILD_NAME
-#define OUTEBAKO_BUILD_NAME "dev"
+#ifndef KOMAKAGE_BUILD_NAME
+#define KOMAKAGE_BUILD_NAME "dev"
 #endif
 
 namespace {
@@ -47,7 +47,7 @@ bool load_zobrist(const std::filesystem::path &path) {
 	return BoardState::load_zobrist_params(data);
 }
 
-#ifdef OUTEBAKO_HAS_NNUE
+#ifdef KOMAKAGE_HAS_NNUE
 bool load_nnue(const std::filesystem::path &path) {
 	std::ifstream file(path, std::ios::binary);
 	if (!file) {
@@ -121,7 +121,7 @@ int main(int argc, char **argv) {
 		}
 		std::string_view command = tokens[0];
 		if (command == "usi") {
-			send(std::format("id name outebako {}", OUTEBAKO_BUILD_NAME));
+			send(std::format("id name komakage {}", KOMAKAGE_BUILD_NAME));
 			send("id author oruponu");
 			send(std::format("option name MultiPV type spin default 1 min 1 max {}", MAX_MULTI_PV));
 			send("usiok");
@@ -133,7 +133,7 @@ int main(int argc, char **argv) {
 					return 1;
 				}
 			}
-#ifdef OUTEBAKO_HAS_NNUE
+#ifdef KOMAKAGE_HAS_NNUE
 			if (!nnue_loaded) {
 				nnue_loaded = load_nnue(nnue_path);
 				if (!nnue_loaded) {
@@ -161,7 +161,7 @@ int main(int argc, char **argv) {
 				return 1;
 			}
 			go(*ai, *position, multi_pv, parse_byoyomi(tokens));
-#ifdef OUTEBAKO_HAS_NNUE
+#ifdef KOMAKAGE_HAS_NNUE
 		} else if (command == "eval") {
 			if (!position.has_value()) {
 				std::println(stderr, "error: eval before position");
