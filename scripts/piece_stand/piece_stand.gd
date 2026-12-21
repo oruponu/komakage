@@ -15,34 +15,44 @@ const DISPLAY_ORDER: Array[PieceState.Type] = [
 	PieceState.Type.BISHOP,
 	PieceState.Type.ROOK,
 ]
-const COUNT_LABEL_SPACE = 20
-const COUNT_LABEL_OFFSET = Vector2(35, 0)
-const COUNT_LABEL_FONT_SIZE = 24
-const SURFACE_TEXTURE: Texture2D = preload("res://assets/images/wood_stand.png")
-const WIDE_SURFACE_TEXTURE: Texture2D = preload("res://assets/images/wood_stand_wide.png")
-const EDGE_HEIGHT = 7.0
-const SHADOW_COLOR = Color("3e301633")
-const SHADOW_SIZE = 11
-const SHADOW_OFFSET = Vector2(0, 9)
+const DESK_SIZE = Vector2(318, 178)
+const WIDE_SIZE = Vector2(672, 94)
+const DESK_SLOT = Vector2(73, 76)
+const WIDE_SLOT = Vector2(92, 76)
+const SURFACE_TEXTURE: Texture2D = preload("res://assets/images/yubae/tray.png")
+const WIDE_SURFACE_TEXTURE: Texture2D = preload("res://assets/images/yubae/tray_wide.png")
+const COUNT_SIZE = Vector2(32, 32)
 
 
 var is_horizontal: bool = false
-var is_board_flipped: bool = false
+var is_board_flipped: bool = false:
+	set(value):
+		if value != is_board_flipped:
+			is_board_flipped = value
+			queue_redraw()
+var _empty := true
 var _labels: Dictionary[PieceState.Type, Label] = {}
 var _layout_tweens: Array[Tween] = []
 
 
 func _ready() -> void:
-	queue_redraw()
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _draw() -> void:
-	var surface := Rect2(Vector2.ZERO, get_stand_size())
-	draw_style_box(
-		Board.edge_style(Board.EDGE_COLOR, SHADOW_COLOR, SHADOW_SIZE, SHADOW_OFFSET),
-		surface.grow_side(SIDE_TOP, -EDGE_HEIGHT).grow_side(SIDE_BOTTOM, EDGE_HEIGHT)
-	)
-	draw_texture_rect(surface_texture(), surface, false)
+	var size := get_stand_size()
+	var depth := 9.0 if is_horizontal else 15.0
+	var lip := depth * 0.5 if is_far_side() else depth
+	var surface := Rect2(Vector2.ZERO, size)
+	var texture := surface_texture()
+	var face := Rect2(Vector2.ZERO, size * 2.0)
+	var edge := Rect2(0, face.end.y, face.size.x, depth * 2.0)
+	draw_style_box(WaTheme.shadowed_box(Color("110905"), Color("000000bc"), 16, Vector2(-7, 10)), surface.grow(-2))
+	draw_texture_rect_region(texture, surface, face)
+	draw_texture_rect_region(texture, Rect2(0, size.y, size.x, lip), edge)
+	var diameter := 67.0 if is_horizontal else 98.0
+	var emblem := Vector2.ONE * diameter
+	draw_texture_rect(WaTheme.CREST, Rect2((size - emblem) / 2, emblem), false, Color(Color.WHITE, 0.5 if _empty else 0.105))
 
 
 func surface_texture() -> Texture2D:
@@ -54,10 +64,7 @@ func is_far_side() -> bool:
 
 
 func get_stand_size() -> Vector2:
-	var slot_count := DISPLAY_ORDER.size()
-	if is_horizontal:
-		return Vector2((GameConfig.GRID_SIZE + COUNT_LABEL_SPACE) * slot_count, GameConfig.GRID_SIZE)
-	return Vector2(GameConfig.GRID_SIZE + COUNT_LABEL_SPACE, GameConfig.GRID_SIZE * slot_count)
+	return WIDE_SIZE if is_horizontal else DESK_SIZE
 
 
 func set_horizontal(value: bool) -> void:
@@ -86,18 +93,25 @@ func add_piece(piece: Piece, immediate: bool = false) -> void:
 
 
 func hide_count_labels() -> void:
+	_empty = true
+	queue_redraw()
 	for label in _labels.values():
 		label.visible = false
 
 
 func piece_at(local_pos: Vector2) -> PieceState:
-	var half := GameConfig.GRID_SIZE / 2.0
-	var cell_size := Vector2(GameConfig.GRID_SIZE, GameConfig.GRID_SIZE)
+	var cell_size := WIDE_SLOT if is_horizontal else DESK_SLOT
+	var hit: PieceState
 	for child in get_children():
-		if child is Piece and child.visible and not child.follows_mouse and not child.is_in_flight:
-			if Rect2(child.position - Vector2(half, half), cell_size).has_point(local_pos):
-				return child.state
-	return null
+		if not child is Piece or child.is_queued_for_deletion() or not child.visible or child.follows_mouse or child.is_in_flight:
+			continue
+		# A badge may overhang the next slot but still belongs to this stack.
+		var label: Label = _labels.get(child.state.piece_type)
+		if label and label.visible and label.get_rect().has_point(local_pos):
+			return child.state
+		if Rect2(child.position - cell_size / 2, cell_size).has_point(local_pos):
+			hit = child.state
+	return hit
 
 
 func update_layout(immediate: bool = false) -> void:
@@ -110,7 +124,7 @@ func update_layout(immediate: bool = false) -> void:
 		groups[piece_type] = []
 
 	for child in get_children():
-		if child is Piece and not child.follows_mouse:
+		if child is Piece and not child.is_queued_for_deletion() and not child.follows_mouse:
 			groups[child.state.piece_type].append(child)
 
 	for label in _labels.values():
@@ -123,6 +137,7 @@ func update_layout(immediate: bool = false) -> void:
 			continue
 
 		var target_pos := _slot_center(stack_index)
+		stack_index += 1
 
 		var representative: Piece = pieces[0]
 		representative.visible = true
@@ -171,26 +186,19 @@ func update_layout(immediate: bool = false) -> void:
 			label.text = str(count)
 			label.visible = true
 
-			if is_far_side():
-				label.position = target_pos - COUNT_LABEL_OFFSET
-				label.rotation_degrees = 180
-			else:
-				label.position = target_pos + COUNT_LABEL_OFFSET
-				label.rotation_degrees = 0
+			var offset := Vector2(28, 21) if is_horizontal else Vector2(24, 22)
+			label.position = target_pos + (-offset if is_far_side() else offset) - COUNT_SIZE / 2
 
-		stack_index += 1
+	_empty = stack_index == 0
+	queue_redraw()
 
 
 func _slot_center(stack_index: int) -> Vector2:
-	var half := GameConfig.GRID_SIZE / 2.0
-	var offset_x: float = half + COUNT_LABEL_SPACE if is_far_side() else half
-	if is_horizontal:
-		var slot_width: float = GameConfig.GRID_SIZE + COUNT_LABEL_SPACE
-		var slot_left: float = stack_index * slot_width if is_far_side() else get_stand_size().x - (stack_index + 1) * slot_width
-		return Vector2(slot_left + offset_x, half)
-
-	var center_y: float = stack_index * GameConfig.GRID_SIZE + half if is_far_side() else get_stand_size().y - stack_index * GameConfig.GRID_SIZE - half
-	return Vector2(offset_x, center_y)
+	var slot := WIDE_SLOT if is_horizontal else DESK_SLOT
+	var cells := Vector2(7, 1) if is_horizontal else Vector2(4, 2)
+	var index := Vector2(stack_index % int(cells.x), floorf(stack_index / cells.x))
+	var center := (get_stand_size() - cells * slot) / 2 + (index + Vector2.ONE / 2) * slot
+	return center if is_far_side() else get_stand_size() - center
 
 
 func _get_label(piece_type: PieceState.Type) -> Label:
@@ -198,8 +206,20 @@ func _get_label(piece_type: PieceState.Type) -> Label:
 		return _labels[piece_type]
 
 	var label := Label.new()
-	label.add_theme_color_override("font_color", Color.BLACK)
-	label.add_theme_font_size_override("font_size", COUNT_LABEL_FONT_SIZE)
+	label.size = COUNT_SIZE
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_color_override("font_color", WaTheme.WASHI)
+	label.add_theme_font_size_override("font_size", 19)
+	label.add_theme_font_override("font", WaTheme.STRONG_FONT)
+	var badge := StyleBoxFlat.new()
+	badge.bg_color = Color("211813")
+	badge.set_corner_radius_all(16)
+	badge.set_border_width_all(1)
+	badge.border_color = Color("dfbc79")
+	badge.set_content_margin_all(0)
+	label.add_theme_stylebox_override("normal", badge)
 	label.z_index = 5
 	add_child(label)
 	_labels[piece_type] = label

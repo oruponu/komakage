@@ -9,11 +9,13 @@ const ENDING_PAUSE_SEC = 0.4
 @onready var sente_piece_stand: PieceStand = $SentePieceStand
 @onready var gote_piece_stand: PieceStand = $GotePieceStand
 @onready var move_history_panel: MoveHistoryPanel = $MoveHistoryPanel
-@onready var new_game_button: Button = $ButtonContainer/NewGameButton
+@onready var new_game_button: Button = $Actions/NewGameButton
 @onready var undo_button: Button = $ButtonContainer/UndoButton
 @onready var hint_button: Button = $ButtonContainer/HintButton
-@onready var resign_button: Button = $ButtonContainer/ResignButton
+@onready var resign_button: Button = $Actions/ResignButton
 @onready var button_container: BoxContainer = $ButtonContainer
+@onready var actions: BoxContainer = $Actions
+@onready var menu_button: Button = $ButtonContainer/MenuButton
 @onready var history_button: Button = $ButtonContainer/HistoryButton
 @onready var history_backdrop: ColorRect = $HistoryBackdrop
 @onready var sente_turn_card: TurnCard = $SenteTurnCard
@@ -57,6 +59,8 @@ func _ready() -> void:
 	hint_button.pressed.connect(_on_hint_button_pressed)
 	resign_button.pressed.connect(_on_resign_button_pressed)
 	history_button.pressed.connect(_on_history_button_pressed)
+	menu_button.pressed.connect(_on_menu_button_pressed)
+	move_history_panel.toggle_requested.connect(_on_history_button_pressed)
 	history_backdrop.gui_input.connect(_on_history_backdrop_gui_input)
 	move_history_panel.entries_changed.connect(_on_history_entries_changed)
 
@@ -84,23 +88,7 @@ func _ready() -> void:
 	background = Background.new()
 	add_child(background)
 
-	layout = MainLayout.new(
-		self,
-		board,
-		sente_piece_stand,
-		gote_piece_stand,
-		move_history_panel,
-		button_container,
-		win_rate_bar,
-		sente_turn_card,
-		gote_turn_card,
-		last_move_panel,
-		history_button,
-		history_backdrop,
-		common_dialog,
-		background,
-		piece_world
-	)
+	layout = MainLayout.new(self)
 	layout.layout_changed.connect(_on_layout_changed)
 	_apply_theme()
 	get_tree().root.size_changed.connect(layout.update, CONNECT_DEFERRED)
@@ -112,6 +100,7 @@ func _ready() -> void:
 func _apply_theme() -> void:
 	var theme := WaTheme.create()
 	button_container.theme = theme
+	actions.theme = theme
 	common_dialog.overlay.theme = theme
 	move_history_panel.theme = theme
 	win_rate_bar.theme = theme
@@ -127,6 +116,7 @@ func _on_history_entries_changed() -> void:
 func _on_new_game_button_pressed() -> void:
 	if common_dialog.is_open:
 		return
+	layout.close_overlay()
 	input_controller.cancel_holding()
 
 	var chosen: MatchSettings = await game_dialogs.request_new_game(settings)
@@ -143,6 +133,7 @@ func _on_undo_button_pressed() -> void:
 
 
 func _on_resign_button_pressed() -> void:
+	layout.close_overlay()
 	input_controller.cancel_holding()
 
 	var result: bool = await game_dialogs.request_resign()
@@ -158,10 +149,16 @@ func _on_history_button_pressed() -> void:
 	layout.set_history_open(not layout.is_history_open())
 
 
+func _on_menu_button_pressed() -> void:
+	input_controller.cancel_holding()
+	layout.set_menu_open(not layout.is_menu_open())
+
+
 func _on_history_backdrop_gui_input(event: InputEvent) -> void:
 	var mouse_button := event as InputEventMouseButton
-	if mouse_button != null and mouse_button.pressed:
-		layout.set_history_open(false)
+	if mouse_button != null and mouse_button.pressed and mouse_button.button_index == MOUSE_BUTTON_LEFT:
+		history_backdrop.accept_event()
+		layout.close_overlay()
 
 
 func _on_layout_changed(_is_portrait: bool) -> void:
@@ -171,6 +168,7 @@ func _on_layout_changed(_is_portrait: bool) -> void:
 
 
 func _update_button_states() -> void:
+	menu_button.disabled = is_game_active and (is_ai_thinking or is_piece_moving or is_presenting_ending)
 	if not is_game_active:
 		new_game_button.disabled = false
 		undo_button.disabled = not _has_player_move()
@@ -324,6 +322,13 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if common_dialog.is_open:
+		return
+	if layout.is_history_open() or layout.is_menu_open():
+		if event.is_action_pressed("ui_cancel"):
+			layout.close_overlay()
+			get_viewport().set_input_as_handled()
+		return
 	var mouse_button := event as InputEventMouseButton
 	if mouse_button == null or not mouse_button.pressed or mouse_button.button_index != MOUSE_BUTTON_LEFT:
 		return
@@ -407,6 +412,7 @@ func _finish_turn(record: MoveRecord) -> void:
 
 
 func _ask_checkmate() -> void:
+	layout.close_overlay()
 	var is_gote_turn := game_state.is_gote_turn()
 	var chose_to_resign: bool = await game_dialogs.request_checkmate(is_gote_turn)
 	if chose_to_resign:
@@ -493,6 +499,7 @@ func _on_search_completed(move: Dictionary) -> void:
 
 
 func _end_game(ending: GameEnding.Type, is_sente_win: bool, pauses_before_result: bool = false) -> void:
+	layout.close_overlay()
 	engine_worker.stop()
 	_clear_hint()
 	move_history_panel.add_ending(game_state.move_count + 1, ending, is_sente_win, true)
@@ -514,6 +521,7 @@ func _end_game(ending: GameEnding.Type, is_sente_win: bool, pauses_before_result
 
 
 func _present_checkmate() -> void:
+	layout.close_overlay()
 	is_presenting_ending = true
 	_update_button_states()
 	_turn_card_of(game_state.is_gote_turn()).hide_status()
@@ -656,6 +664,7 @@ func _update_turn_display(animated: bool = false) -> void:
 	var is_gote_turn := game_state.is_gote_turn()
 	sente_turn_card.set_active(is_game_active and not is_gote_turn, animated)
 	gote_turn_card.set_active(is_game_active and is_gote_turn, animated)
+	layout.update_turn()
 
 
 func _turn_card_of(is_gote: bool) -> TurnCard:

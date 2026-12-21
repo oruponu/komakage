@@ -17,7 +17,16 @@ var _tween: Tween
 
 
 func _ready() -> void:
+	sente_bar.color = WaTheme.SENTE_RATE
+	$LayoutContainer/MarginContainer/BarArea/GoteBackground.color = WaTheme.GOTE_RATE
+	sente_bar.draw.connect(_draw_marker)
 	reset_bar(true)
+
+
+func _draw_marker() -> void:
+	var center := Vector2(sente_bar.size.x, sente_bar.size.y / 2.0)
+	WaTheme.diamond(sente_bar, center, 8, WaTheme.SUMI)
+	WaTheme.diamond(sente_bar, center, 5, WaTheme.SENTE_RATE)
 
 
 func reset_bar(immediate: bool) -> void:

@@ -2,20 +2,6 @@
 
 [ext_resource type="Script" uid="uid://br8wha3uvfah4" path="res://scripts/ui/win_rate_bar.gd" id="1_8ytuo"]
 
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_ymq8i"]
-content_margin_bottom = 5.0
-
-[sub_resource type="LabelSettings" id="LabelSettings_ymq8i"]
-font_size = 24
-font_color = Color(0.9843137, 0.972549, 0.9411765, 1)
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_8ytuo"]
-content_margin_bottom = 5.0
-
-[sub_resource type="LabelSettings" id="LabelSettings_8ytuo"]
-font_size = 24
-font_color = Color(0.9843137, 0.972549, 0.9411765, 1)
-
 [node name="WinRateBar" type="Control" unique_id=1234136251]
 layout_mode = 3
 anchors_preset = 0
@@ -23,39 +9,31 @@ offset_right = 675.0
 offset_bottom = 48.0
 script = ExtResource("1_8ytuo")
 
-[node name="Frame" type="Panel" parent="." unique_id=964247308]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-
 [node name="LayoutContainer" type="HBoxContainer" parent="." unique_id=653956398]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 22.0
-offset_right = -22.0
+theme_override_constants/separation = 0
 grow_horizontal = 2
 grow_vertical = 2
 
 [node name="SenteNameLabel" type="Label" parent="LayoutContainer" unique_id=974474242]
 layout_mode = 2
+theme_type_variation = &"SubLabel"
+theme_override_font_sizes/font_size = 21
 text = "先手"
 
 [node name="SenteValueLabel" type="Label" parent="LayoutContainer" unique_id=1120772644]
-custom_minimum_size = Vector2(48, 0)
+custom_minimum_size = Vector2(51, 0)
 layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxEmpty_ymq8i")
 text = "100"
-label_settings = SubResource("LabelSettings_ymq8i")
+theme_override_font_sizes/font_size = 25
 horizontal_alignment = 2
 
 [node name="SenteUnitLabel" type="Label" parent="LayoutContainer" unique_id=2090427023]
 layout_mode = 2
+theme_override_font_sizes/font_size = 25
 text = "%"
 
 [node name="SenteUnitLabelSpacer" type="Control" parent="LayoutContainer" unique_id=1684356921]
@@ -66,9 +44,9 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/margin_left = 0
-theme_override_constants/margin_top = 20
+theme_override_constants/margin_top = 21
 theme_override_constants/margin_right = 0
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_bottom = 21
 
 [node name="BarArea" type="Control" parent="LayoutContainer/MarginContainer" unique_id=1000207893]
 layout_mode = 2
@@ -92,32 +70,28 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.9843137, 0.972549, 0.9411765, 1)
 
-[node name="BarOutline" type="ReferenceRect" parent="LayoutContainer/MarginContainer/BarArea" unique_id=111048899]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-border_color = Color(0.9843137, 0.972549, 0.9411765, 0.33333334)
-editor_only = false
-
 [node name="MarginContainerSpacer" type="Control" parent="LayoutContainer" unique_id=888948757]
 custom_minimum_size = Vector2(16, 0)
 layout_mode = 2
 
 [node name="GoteValueLabel" type="Label" parent="LayoutContainer" unique_id=1384031965]
-custom_minimum_size = Vector2(48, 0)
+custom_minimum_size = Vector2(51, 0)
 layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxEmpty_8ytuo")
 text = "100"
-label_settings = SubResource("LabelSettings_8ytuo")
+theme_override_font_sizes/font_size = 25
 horizontal_alignment = 2
 
 [node name="GoteUnitLabel" type="Label" parent="LayoutContainer" unique_id=1547265391]
 layout_mode = 2
+theme_override_font_sizes/font_size = 25
 text = "%"
+
+[node name="GoteUnitLabelSpacer" type="Control" parent="LayoutContainer" unique_id=1668197219]
+custom_minimum_size = Vector2(16, 0)
+layout_mode = 2
 
 [node name="GoteNameLabel" type="Label" parent="LayoutContainer" unique_id=1922057644]
 layout_mode = 2
+theme_type_variation = &"SubLabel"
+theme_override_font_sizes/font_size = 21
 text = "後手"

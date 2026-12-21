@@ -1,16 +1,13 @@
 extends SceneTree
 
 
-const BOARD_SIZE = 675.0
-const BOARD_MARGIN = 22.5
-
-
 var _failures := 0
 
 
 func _initialize() -> void:
 	root.get_node("GameConfig").save_path = ""
 	var scene: PackedScene = load("res://scenes/main/main.tscn")
+	await _check_scene_positions(scene)
 	var main: Node2D = scene.instantiate()
 	root.add_child(main)
 	await process_frame
@@ -25,9 +22,11 @@ func _initialize() -> void:
 	_check_cancel_on_change(main)
 	for size in [Vector2(720, 1280), Vector2(720, 1558), Vector2(756, 1280)]:
 		_check_fit(main, size)
-	_check_button_heights(main, 80.0)
+	_check_button_heights(main, 100.0)
+	_check_menu(main)
 	_check_portrait_visibility(main)
 	_check_history(main)
+	await _check_history_scroll(main)
 	_check_wide(main, snapshot)
 	_check_flipped_layout(main, snapshot)
 	_check_piece_world(main)
@@ -96,7 +95,7 @@ func _check_cancel_on_change(main: Node2D) -> void:
 func _rects(main: Node2D) -> Dictionary:
 	return {
 		"gote piece stand": Rect2(main.gote_piece_stand.position, main.gote_piece_stand.get_stand_size()),
-		"board": Rect2(main.board.position - Vector2(BOARD_MARGIN, BOARD_MARGIN), Vector2(BOARD_SIZE, BOARD_SIZE)),
+		"board": main.board.surface_rect(),
 		"sente piece stand": Rect2(main.sente_piece_stand.position, main.sente_piece_stand.get_stand_size()),
 		"win-rate bar": Rect2(main.win_rate_bar.position, main.win_rate_bar.size),
 		"button container": Rect2(main.button_container.position, main.button_container.size),
@@ -117,25 +116,45 @@ func _check_fit(main: Node2D, size: Vector2) -> void:
 		for j in range(i + 1, names.size()):
 			_expect("%s: %s and %s do not overlap" % [size, names[i], names[j]], not rects[names[i]].intersects(rects[names[j]]))
 	_expect("%s: board is centered horizontally" % size, is_equal_approx(rects["board"].get_center().x, size.x / 2.0))
-	_expect("%s: gote piece stand's left edge aligns with the board" % size, is_equal_approx(rects["gote piece stand"].position.x, rects["board"].position.x))
-	_expect("%s: sente piece stand's right edge aligns with the board" % size, is_equal_approx(rects["sente piece stand"].end.x, rects["board"].end.x))
+	_expect("%s: board measures 684px across" % size, rects["board"].size == Vector2(684, 684))
+	for stand in ["gote piece stand", "sente piece stand"]:
+		_expect("%s: %s is centered and inset by 6px" % [size, stand], rects[stand].position.x == rects["board"].position.x + 6 and rects[stand].end.x == rects["board"].end.x - 6)
 	_expect("%s: gote piece stand sits above the board" % size, rects["gote piece stand"].end.y <= rects["board"].position.y)
 	_expect("%s: sente piece stand sits below the board" % size, rects["sente piece stand"].position.y >= rects["board"].end.y)
-	_expect("%s: button container sits at the bottom with a 40px margin" % size, is_equal_approx(rects["button container"].end.y, size.y - 40.0))
-	_expect("%s: gote turn card's left edge aligns with the board" % size, is_equal_approx(rects["gote turn card"].position.x, rects["board"].position.x))
-	_expect("%s: last-move panel's right edge aligns with the board" % size, is_equal_approx(rects["last-move panel"].end.x, rects["board"].end.x))
-	_expect("%s: turn cards and last-move panel share one row 40px from the top" % size, rects["gote turn card"].position.y == 40.0 and rects["sente turn card"].position.y == 40.0 and rects["last-move panel"].position.y == 40.0)
-	_expect("%s: turn cards measure 190x80" % size, rects["gote turn card"].size == Vector2(190, 80) and rects["sente turn card"].size == Vector2(190, 80))
-	_expect("%s: last-move panel measures 275x80" % size, rects["last-move panel"].size == Vector2(275, 80))
+	var bottom_margin := 19.0 + roundf((size.y - 1280.0) * 0.125)
+	_expect("%s: buttons leave a safe bottom margin" % size, is_equal_approx(rects["button container"].end.y, size.y - bottom_margin))
+	_expect("%s: the inactive card and move share one row" % size, rects["gote turn card"].position.y == rects["last-move panel"].position.y)
+	_expect("%s: the near player sits under the tray" % size, rects["sente turn card"].position.y >= rects["sente piece stand"].end.y)
+	_expect("%s: player labels and notation share the same outer margins" % size, rects["last-move panel"].end.x == rects["sente turn card"].end.x)
+	_expect("%s: turn cards and move summary accommodate the longer names" % size, rects["gote turn card"].size == Vector2(330, 64) and rects["last-move panel"].size == Vector2(318, 64))
 	_check_cover(main, size)
+	_check_cell_input(main)
 
 
 func _check_button_heights(main: Node2D, height: float) -> void:
 	for child in main.button_container.get_children():
 		if child is Button:
 			_expect("button minimum height: %s is %s" % [child.name, height], child.custom_minimum_size.y == height)
-	_expect("button minimum height: dialog Yes button is %s" % height, main.common_dialog.yes_button.custom_minimum_size.y == height)
-	_expect("button minimum height: dialog No button is %s" % height, main.common_dialog.no_button.custom_minimum_size.y == height)
+	_expect("button minimum height: portrait dialog has 88px targets", main.common_dialog.yes_button.custom_minimum_size.y == 88 and main.common_dialog.no_button.custom_minimum_size.y == 88)
+
+
+func _check_menu(main: Node2D) -> void:
+	_expect("menu: shows a single trigger in portrait", main.menu_button.visible and not main.actions.visible)
+	main.menu_button.pressed.emit()
+	_expect("menu: shows both commands above the backdrop", main.layout.is_menu_open() and main.actions.visible and main.history_backdrop.visible and main.actions.z_index > main.history_backdrop.z_index)
+	_expect("menu: the toolbar cannot steal keyboard focus", main.button_container.focus_behavior_recursive == Control.FOCUS_BEHAVIOR_DISABLED)
+	_expect("menu: offers both new game and resignation", main.new_game_button.is_visible_in_tree() and main.resign_button.is_visible_in_tree())
+	_expect("menu: the commands receive input before the backdrop", main.get_child(-1) == main.actions)
+	main.layout.apply(true, Vector2(720, 1558))
+	_expect("menu: remains anchored above the toolbar after resizing", main.layout.is_menu_open() and main.actions.get_rect().end.y < main.button_container.position.y)
+	main.new_game_button.pressed.emit()
+	_expect("dialog: blocks focus from reaching the board controls", main.actions.focus_behavior_recursive == Control.FOCUS_BEHAVIOR_DISABLED)
+	_expect("menu: starting a game opens only the dialog", main.common_dialog.is_open and not main.actions.visible and not main.history_backdrop.visible)
+	main.common_dialog.no_button.pressed.emit()
+	main.menu_button.pressed.emit()
+	main.layout.apply(false, Vector2(1600, 900))
+	_expect("menu: orientation change restores direct access to both actions", not main.layout.is_menu_open() and not main.menu_button.visible and main.actions.visible and not main.actions.vertical and not main.history_backdrop.visible)
+	main.layout.apply(true, Vector2(720, 1280))
 
 
 func _check_portrait_visibility(main: Node2D) -> void:
@@ -144,8 +163,8 @@ func _check_portrait_visibility(main: Node2D) -> void:
 	_expect("portrait: shows the last-move panel", main.last_move_panel.visible)
 	_expect("portrait: lays out the buttons horizontally", not main.button_container.vertical)
 	var text: String = main.last_move_label.text
-	main.last_move_label.text = "123 ▲同　成銀"
-	_expect("portrait: last-move panel fits the longest move text within 275px", main.last_move_panel.get_combined_minimum_size().x <= 275.0)
+	main.last_move_label.text = "123手目　▲同　成銀"
+	_expect("portrait: last-move panel fits the longest move text within 318px", main.last_move_panel.get_combined_minimum_size().x <= 318.0)
 	main.last_move_label.text = text
 	_expect("portrait: keeps the move history closed", not main.move_history_panel.visible and not main.history_backdrop.visible)
 
@@ -171,6 +190,66 @@ func _check_history(main: Node2D) -> void:
 	_expect("move history: closes when the orientation changes", not main.layout.is_history_open() and not main.history_backdrop.visible)
 
 
+func _check_history_scroll(main: Node2D) -> void:
+	var panel: MoveHistoryPanel = main.move_history_panel
+	var scroll := panel.history_scroll
+	var record := MoveRecord.new(main.game_state.get_piece(2, 6), 2, 6, 2, 5)
+	for i in range(60):
+		panel.add_move(i + 1, record, null)
+	for args: Array in [[true, Vector2(720, 1280), Vector2(720, 1400)], [false, Vector2(1600, 900), Vector2(1700, 900)]]:
+		var orientation := "portrait" if args[0] else "landscape"
+		main.layout.apply(args[0], args[1])
+		main.layout.set_history_open(true)
+		await _wait_frames(3)
+		_expect("%s: opening the move history scrolls to the latest move" % orientation, scroll.scroll_vertical > 0)
+		scroll.scroll_vertical = 0
+		main.layout.apply(args[0], args[2])
+		await _wait_frames(3)
+		_expect("%s: resizing keeps the scroll position of the move history" % orientation, scroll.scroll_vertical == 0)
+		main.layout.close_overlay()
+		await _wait_frames(3)
+	_expect("landscape: closing the move history returns the preview to the latest move", scroll.scroll_vertical > 0)
+	main.layout.apply(true, Vector2(720, 1280))
+	scroll.scroll_vertical = 0
+	main.layout.apply(false, Vector2(1600, 900))
+	await _wait_frames(3)
+	_expect("back to landscape: scrolls the preview to the latest move", scroll.scroll_vertical > 0)
+	for i in range(60):
+		panel.remove_last_move()
+	main.layout.apply(true, Vector2(720, 1280))
+
+
+func _wait_frames(count: int) -> void:
+	for i in count:
+		await process_frame
+
+
+func _check_scene_positions(scene: PackedScene) -> void:
+	var main: Node2D = scene.instantiate()
+	var names: Array[String] = ["Board", "SentePieceStand", "GotePieceStand", "SenteTurnCard", "GoteTurnCard", "MoveHistoryPanel", "ButtonContainer", "Actions", "WinRateBar"]
+	var expected := {}
+	for i in names.size():
+		var node := main.get_node(names[i])
+		node.position += Vector2(i + 1, -i - 1)
+		expected[names[i]] = node.position
+	var board_scale := Vector2.ONE * 1.05
+	main.get_node("Board").scale = board_scale
+	var bar_size := Vector2(700, 50)
+	main.get_node("WinRateBar").size = bar_size
+	main.get_node("Actions").add_theme_constant_override("separation", 22)
+	root.add_child(main)
+	await process_frame
+	main.layout.apply(true, Vector2(720, 1280))
+	main.layout.apply(false, Vector2(1600, 900))
+	for node_name in names:
+		_expect("landscape: keeps the scene position of %s" % node_name, main.get_node(node_name).position.is_equal_approx(expected[node_name]))
+	_expect("landscape: keeps the scene scale of the board", main.board.scale.is_equal_approx(board_scale))
+	_expect("landscape: keeps the scene size of the win-rate bar", main.win_rate_bar.size == bar_size)
+	_expect("landscape: keeps the scene separation of the actions", main.actions.get_theme_constant("separation") == 22)
+	main.queue_free()
+	await _wait_frames(3)
+
+
 func _check_flipped_layout(main: Node2D, snapshot: Dictionary) -> void:
 	main.layout.apply(false, Vector2(1600, 900))
 	main.layout.set_flipped(true)
@@ -179,7 +258,7 @@ func _check_flipped_layout(main: Node2D, snapshot: Dictionary) -> void:
 	main.layout.apply(true, Vector2(720, 1280))
 	_expect("portrait: places the sente piece stand above the board when flipped", main.sente_piece_stand.position.y < main.board.position.y)
 	_expect("portrait: places the gote piece stand below the board when flipped", main.gote_piece_stand.position.y > main.board.position.y)
-	_expect("portrait: places the sente turn card left of the gote turn card when flipped", main.sente_turn_card.position.x < main.gote_turn_card.position.x)
+	_expect("portrait: places the sente turn card above the gote turn card when flipped", main.sente_turn_card.position.y < main.gote_turn_card.position.y)
 	_expect("portrait: keeps all layout elements from overlapping when flipped", _no_overlap(main))
 	main.layout.apply(false, Vector2(1600, 900))
 	_expect("back to landscape: keeps the sente piece stand at the gote position while flipped", main.sente_piece_stand.position == snapshot.gote_stand)
@@ -219,10 +298,21 @@ func _check_wide(main: Node2D, snapshot: Dictionary) -> void:
 		for key in ["board", "sente_stand", "gote_stand", "history_position", "buttons_position", "win_rate_bar", "sente_card", "gote_card"]:
 			_expect("%s: %s shifts with the 1600x900 layout to stay centered" % [size, key], now[key] == snapshot[key] + offset)
 		_check_cover(main, size)
-		var event := InputEventMouseButton.new()
-		event.position = main.board.position + Vector2(35 + 70 * 2, 35 + 70 * 6)
-		_expect("%s: a click at a square's center maps to that square" % size, main._tap_coord(event) == Vector2i(2, 6))
-		_expect("%s: button hit area shifts to the center as well" % size, main.button_container.get_global_rect().position == Vector2(75, 330) + offset)
+		_check_cell_input(main)
+		_expect("%s: button hit area shifts to the center as well" % size, main.button_container.get_global_rect().position == Vector2(81, 570) + offset)
+
+
+func _check_cell_input(main: Node2D) -> void:
+	var event := InputEventMouseButton.new()
+	var correct := 0
+	for row in 9:
+		for col in 9:
+			event.position = main.board.to_global(main.board.cell_to_position(col, row))
+			if main._tap_coord(event) == Vector2i(col, row):
+				correct += 1
+	_expect("board input: all 81 square centers map to the correct cell", correct == 81)
+	event.position = main.board.surface_rect().position + Vector2(5, 5)
+	_expect("board input: the wooden rim is outside the grid", main._tap_coord(event) == InputController.OUTSIDE)
 
 
 func _check_cover(main: Node2D, size: Vector2) -> void:
@@ -272,9 +362,17 @@ func _check_landscape(main: Node2D) -> void:
 	var gote_card := Rect2(main.gote_turn_card.position, main.gote_turn_card.size)
 	var sente_card := Rect2(main.sente_turn_card.position, main.sente_turn_card.size)
 	_expect("landscape: stacks the buttons vertically", main.button_container.vertical)
-	_expect("landscape: button container sits at (75, 330) and is 225px wide", buttons.position == Vector2(75, 330) and buttons.size.x == 225.0)
+	_expect("landscape: button container sits at (81, 570) and is 282px wide", buttons.position == Vector2(81, 570) and buttons.size.x == 282.0)
 	_expect("landscape: button container fits between the two turn cards", buttons.position.y >= gote_card.end.y and buttons.end.y <= sente_card.position.y)
-	_expect("landscape: turn cards measure 225x80", gote_card.size == Vector2(225, 80) and sente_card.size == Vector2(225, 80))
+	_expect("landscape: turn cards measure 314x60", gote_card.size == Vector2(314, 60) and sente_card.size == Vector2(314, 60))
 	_expect("landscape: gote turn card does not overlap the gote piece stand", not gote_card.intersects(Rect2(main.gote_piece_stand.position, main.gote_piece_stand.get_stand_size())))
+	_expect("landscape: board fills a 756px square", main.board.surface_rect().is_equal_approx(Rect2(422, 41, 756, 756)))
+	_expect("landscape: makes room beside each icon", main.undo_button.icon != null and main.undo_button.icon_alignment == HORIZONTAL_ALIGNMENT_LEFT and main.hint_button.icon_alignment == HORIZONTAL_ALIGNMENT_LEFT)
+	var history: MoveHistoryPanel = main.move_history_panel
+	var compact_size := history.size
+	history.header.pressed.emit()
+	_expect("landscape: the heading opens the expanded game record", main.layout.is_history_open() and history.size.x > compact_size.x and history.size.y < compact_size.y and main.history_backdrop.visible)
+	history.header.pressed.emit()
+	_expect("landscape: the heading closes back to the six-row preview", not main.layout.is_history_open() and history.visible and history.size == compact_size)
 	_expect("landscape: hides the last-move panel", not main.last_move_panel.visible)
 	_expect("landscape: expands the visible area on non-16:9 screens", root.content_scale_aspect == Window.CONTENT_SCALE_ASPECT_EXPAND)

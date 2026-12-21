@@ -8,9 +8,9 @@ signal choice_selected(row: int, index: int)
 
 
 const CHOICE_SEPARATION = 16
-const CHOICE_GAP = 12
-const ROW_LABEL_WIDTH = 64
-const ROW_LABEL_GAP = 16
+const CHOICE_GAP = 8
+const ROW_LABEL_WIDTH = 56
+const ROW_LABEL_GAP = 44
 const OPEN_SEC = 0.15
 const CLOSE_SEC = 0.1
 const OPEN_SCALE = 0.96
@@ -19,6 +19,7 @@ const HEADER_GAP = 12
 
 @onready var overlay: ColorRect = $Overlay
 @onready var panel: PanelContainer = $Overlay/PanelContainer
+@onready var crest: Control = $Overlay/PanelContainer/VBoxContainer/Crest
 @onready var message_label: Label = $Overlay/PanelContainer/VBoxContainer/MessageLabel
 @onready var yes_button: Button = $Overlay/PanelContainer/VBoxContainer/HBoxContainer/YesButton
 @onready var no_button: Button = $Overlay/PanelContainer/VBoxContainer/HBoxContainer/NoButton
@@ -27,7 +28,7 @@ var yes_header_slot: CenterContainer
 var no_header_slot: CenterContainer
 var _header_row: HBoxContainer
 var _choice_box: VBoxContainer
-var _choice_rows: Array[HBoxContainer] = []
+var _choice_rows: Array[MarginContainer] = []
 var _choice_labels: Array[Label] = []
 var _choice_lists: Array[HBoxContainer] = []
 var _choice_notes: Array[Label] = []
@@ -42,6 +43,9 @@ func _ready() -> void:
 	yes_button.pressed.connect(_on_yes_pressed)
 	no_button.pressed.connect(_on_no_pressed)
 	panel.resized.connect(_on_panel_resized)
+	panel.draw.connect(WaTheme.draw_panel_details.bind(panel))
+	crest.draw.connect(_draw_crest)
+	crest.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_on_panel_resized()
 
 	_choice_box = VBoxContainer.new()
@@ -52,6 +56,13 @@ func _ready() -> void:
 	box.move_child(_choice_box, message_label.get_index() + 1)
 	_add_header_row()
 	hide()
+
+
+func _draw_crest() -> void:
+	var center := crest.size / 2
+	crest.draw_texture_rect(WaTheme.CREST, Rect2(center - Vector2(27, 27), Vector2(54, 54)), false)
+	for side in [-1, 1]:
+		crest.draw_line(center + Vector2(39 * side, 0), center + Vector2(153 * side, 0), WaTheme.RULE)
 
 
 func _add_header_row() -> void:
@@ -150,6 +161,7 @@ func _clear_button_headers() -> void:
 
 
 func _open(message: String, yes_text: String, no_text: String, is_destructive: bool) -> void:
+	message_label.add_theme_font_size_override("font_size", 27 if message.contains("\n") else 34)
 	message_label.text = message
 	yes_button.text = yes_text
 	yes_button.theme_type_variation = &"DangerButton" if is_destructive else &"DialogButton"
@@ -217,25 +229,28 @@ func _set_choices(row_labels: Array[String], rows: Array, selected: Array[int]) 
 
 func _ensure_choice_row(row: int, count: int) -> void:
 	while _choice_rows.size() <= row:
+		# The note spans both the heading and the choices.
+		var stack := MarginContainer.new()
+		_choice_box.add_child(stack)
+		_choice_rows.append(stack)
 		var row_box := HBoxContainer.new()
 		row_box.add_theme_constant_override("separation", ROW_LABEL_GAP)
-		_choice_box.add_child(row_box)
-		_choice_rows.append(row_box)
+		stack.add_child(row_box)
 		var label := Label.new()
 		label.theme_type_variation = &"ChoiceRowLabel"
 		label.custom_minimum_size.x = ROW_LABEL_WIDTH
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row_box.add_child(label)
 		_choice_labels.append(label)
-		var stack := MarginContainer.new()
-		row_box.add_child(stack)
 		var list := HBoxContainer.new()
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		list.add_theme_constant_override("separation", CHOICE_GAP)
-		stack.add_child(list)
+		row_box.add_child(list)
 		_choice_lists.append(list)
 		var note := Label.new()
 		note.theme_type_variation = &"ChoiceRowLabel"
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		note.hide()
@@ -246,6 +261,7 @@ func _ensure_choice_row(row: int, count: int) -> void:
 	var buttons: Array = _choice_buttons[row]
 	while buttons.size() < count:
 		var button := ChoiceButton.new()
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.button_group = _choice_groups[row]
 		button.toggled.connect(_on_choice_toggled.bind(row, buttons.size()))
 		_choice_lists[row].add_child(button)

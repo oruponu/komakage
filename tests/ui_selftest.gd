@@ -34,45 +34,36 @@ func _near(a: Color, b: Color) -> bool:
 
 
 func _check_theme_images() -> void:
-	var frame := WaTheme.frame_image(WaTheme.SUMI)
-	_expect("ink panel: fills the center with ink", _near(frame.get_pixel(12, 12), WaTheme.SUMI))
-	_expect("ink panel: draws a washi-colored rule 7px inside the outer edge", _near(frame.get_pixel(12, 7), WaTheme.SUMI.blend(Color(WaTheme.WASHI, 0.25))))
-	_expect("ink panel: leaves the corners transparent", frame.get_pixel(0, 0).a == 0.0)
-
-	var top := Color("403832")
-	var bottom := Color("2b2622")
-	var highlight := Color("fbf8f033")
-	var button := WaTheme.button_image(top, bottom, WaTheme.SUMI_EDGE, highlight, false)
-	_expect("wooden button: draws the face as a top-to-bottom gradient", _near(button.get_pixel(12, 20), top.lerp(bottom, 20.0 / 35.0)))
-	_expect("wooden button: draws a highlight along the top edge", _near(button.get_pixel(12, 0), top.blend(highlight)))
-	_expect("wooden button: draws a 6px-thick edge below the face", _near(button.get_pixel(12, 36), WaTheme.SUMI_EDGE) and _near(button.get_pixel(12, 41), WaTheme.SUMI_EDGE))
-	_expect("wooden button: draws a faint shadow below the edge", button.get_pixel(12, 43).a > 0.0 and button.get_pixel(12, 43).a < 0.41)
-	_expect("wooden button: leaves the corners transparent", button.get_pixel(0, 0).a == 0.0)
-	var pressed := WaTheme.button_image(top, bottom, WaTheme.SUMI_EDGE, highlight, true)
-	_expect("wooden button: leaves the top 6px empty when pressed", pressed.get_pixel(12, 2).a == 0.0)
-	_expect("wooden button: draws no edge or shadow when pressed", not _near(pressed.get_pixel(12, 38), WaTheme.SUMI_EDGE) and pressed.get_pixel(12, 44).a == 0.0)
+	var theme := WaTheme.create()
+	var box := theme.get_stylebox(&"normal", &"Button") as StyleBoxTexture
+	var image := box.texture.get_image()
+	_expect("lacquer button: the upper highlight grades into shadow", image.get_pixel(24, 8).get_luminance() > image.get_pixel(24, 56).get_luminance())
+	_expect("lacquer button: reflects gold on the top and bottom edges", image.get_pixel(24, 0).r > 0.6 and image.get_pixel(24, 63).r > 0.6)
+	_expect("lacquer button: rounds transparent corners", image.get_pixel(0, 0).a == 0 and image.get_pixel(47, 63).a == 0)
+	var danger := theme.get_stylebox(&"normal", &"DangerButton") as StyleBoxTexture
+	var red := danger.texture.get_image().get_pixel(12, 20)
+	_expect("dialog: uses vermilion for destructive actions", red.r > 2 * red.g and red.r > 2 * red.b)
+	var ribbon := theme.get_stylebox(&"panel", &"HistoryRowCurrent") as StyleBoxTexture
+	var gradient := (ribbon.texture as GradientTexture2D).gradient
+	_expect("history: the latest move fades from vermilion to transparent", _near(gradient.sample(0), WaTheme.SHU) and gradient.sample(1).a == 0)
 
 
 func _check_theme() -> void:
 	var theme := WaTheme.create()
-	_expect("theme: defines the vermilion DangerButton as a Button variation", theme.get_type_variation_base(&"DangerButton") == &"Button")
-	_expect("theme: defines the lighter-ink DialogButton as a Button variation", theme.get_type_variation_base(&"DialogButton") == &"Button")
-	var dialog_normal = theme.get_stylebox(&"normal", &"DialogButton")
-	var dialog_hover = theme.get_stylebox(&"hover", &"DialogButton")
-	_expect("wooden button: draws the DialogButton face in one shade lighter ink", dialog_normal is StyleBoxTexture and _near(dialog_normal.texture.get_image().get_pixel(12, 20), Color("5e544b").lerp(Color("463e37"), 20.0 / 35.0)))
-	_expect("wooden button: lightens the DialogButton face on hover", dialog_hover is StyleBoxTexture and _near(dialog_hover.texture.get_image().get_pixel(12, 20), Color("6a5f55").lerp(Color("524840"), 20.0 / 35.0)))
-	_expect("wooden button: draws the DialogButton edge in dark ink too", dialog_normal is StyleBoxTexture and _near(dialog_normal.texture.get_image().get_pixel(12, 38), WaTheme.SUMI_EDGE))
-	_expect("theme: defines TurnCard as a PanelContainer variation", theme.get_type_variation_base(&"TurnCard") == &"PanelContainer")
-	_expect("theme: sets no default font", not theme.has_default_font())
-	var normal: StyleBoxTexture = theme.get_stylebox(&"normal", &"Button")
-	var disabled: StyleBoxTexture = theme.get_stylebox(&"disabled", &"Button")
-	var pressed_box: StyleBoxTexture = theme.get_stylebox(&"pressed", &"Button")
-	_expect("wooden button: keeps the margins and image size when disabled", disabled.get_minimum_size() == normal.get_minimum_size() and disabled.texture.get_size() == normal.texture.get_size())
-	_expect("wooden button: shifts the text down 6px when pressed", pressed_box.content_margin_top == normal.content_margin_top + 6.0 and pressed_box.content_margin_bottom == normal.content_margin_bottom - 6.0)
-	_expect("wooden button: draws disabled text in dark washi color", theme.get_color(&"font_disabled_color", &"Button").is_equal_approx(WaTheme.DISABLED_TEXT))
-	_expect("theme: draws label text in washi color", theme.get_color(&"font_color", &"Label").is_equal_approx(WaTheme.WASHI))
-	var focus: StyleBoxFlat = theme.get_stylebox(&"focus", &"Button")
-	_expect("wooden button: shows focus as a 2px outline without changing the margins", not focus.draw_center and focus.border_width_top == 2 and focus.get_minimum_size() == Vector2.ZERO)
+	for type: StringName in [&"DangerButton", &"DialogButton", &"NavigationButton", &"QuietButton", &"ChoiceButton", &"HistoryHeader"]:
+		_expect("theme: defines %s as a Button variation" % type, theme.get_type_variation_base(type) == &"Button")
+	var normal := theme.get_stylebox(&"normal", &"DialogButton") as StyleBoxFlat
+	var hover := theme.get_stylebox(&"hover", &"DialogButton") as StyleBoxFlat
+	_expect("dialog: has a dark face and a fine rule", normal.bg_color == WaTheme.SUMI and normal.border_color == WaTheme.RULE)
+	_expect("dialog: lightens the face on hover", hover.bg_color.get_luminance() > normal.bg_color.get_luminance())
+	_expect("theme: retains the project's default font", not theme.has_default_font())
+	_expect("theme: keeps turn cards and last move text unframed", theme.get_stylebox(&"panel", &"PanelContainer") is StyleBoxEmpty)
+	_expect("theme: keeps toolbar icon alignment across states", theme.get_stylebox(&"normal", &"Button").content_margin_left == theme.get_stylebox(&"disabled", &"Button").content_margin_left)
+	_expect("theme: uses gold for icons", theme.get_color(&"icon_normal_color", &"Button") == WaTheme.GOLD)
+	_expect("theme: dims disabled text", theme.get_color(&"font_disabled_color", &"Button") == WaTheme.DISABLED_TEXT)
+	_expect("theme: draws label text in washi color", theme.get_color(&"font_color", &"Label") == WaTheme.WASHI)
+	var focus := theme.get_stylebox(&"focus", &"Button") as StyleBoxFlat
+	_expect("theme: outlines focus without changing button margins", focus.bg_color.a == 0 and focus.border_width_top > 0 and focus.get_minimum_size() == Vector2.ZERO)
 
 
 func _check_dialog() -> void:
@@ -128,6 +119,10 @@ func _check_dialog() -> void:
 	dialog._on_no_pressed()
 	dialog.overlay.theme = WaTheme.create()
 	dialog.set_min_button_height(96.0)
+	dialogs.show_result(1234, GameEnding.Type.PERPETUAL_CHECK, false, "", two_player)
+	await process_frame
+	_expect("result: the longest reason fits in portrait with space at each edge", dialog.panel.size.x <= 680)
+	dialog._on_yes_pressed()
 	var current := MatchSettings.new()
 	current.ai_level = AiLevel.Level.NORMAL
 	var chosen := [null]
@@ -139,10 +134,10 @@ func _check_dialog() -> void:
 	var choice_buttons: Array[Button] = [dialog.choice_button(0, 0), dialog.choice_button(0, 1), dialog.choice_button(1, 0), dialog.choice_button(1, 1), dialog.choice_button(2, 0), dialog.choice_button(2, 1), dialog.choice_button(2, 2)]
 	dialog.set_min_button_height(80.0)
 	await process_frame
-	_expect("choice button: keeps the 56px minimum height when the Yes/No minimum height changes", dialog.choice_button(1, 0).custom_minimum_size.y == 56.0)
+	_expect("choice button: keeps the 64px minimum height when the Yes/No minimum height changes", dialog.choice_button(1, 0).custom_minimum_size.y == 64.0)
 	_expect("choice button: aligns the left edges of the first choice in each row", is_equal_approx(dialog.choice_button(0, 0).global_position.x, dialog.choice_button(1, 0).global_position.x) and is_equal_approx(dialog.choice_button(1, 0).global_position.x, dialog.choice_button(2, 0).global_position.x))
 	_expect("dialog: uses DangerButton for the Start button for a new game", dialog.yes_button.theme_type_variation == &"DangerButton")
-	_expect("dialog: sets the new-game message and the Start and No button texts", dialog.message_label.text == "対局をはじめますか？" and dialog.yes_button.text == "はじめる" and dialog.no_button.text == "はじめない")
+	_expect("dialog: sets the new-game message and the Start and No button texts", dialog.message_label.text == "新 規 対 局" and dialog.yes_button.text == "はじめる" and dialog.no_button.text == "戻る")
 	_expect("dialog: shows vs-AI and two-player modes in that order in row 1 for a new game", names.call(0, 2) == ["AIと対局", "ふたりで対局"] and _row_shown(dialog, 0))
 	_expect("dialog: shows sente and gote in that order in row 2 for a new game", names.call(1, 2) == ["先手", "後手"] and _row_shown(dialog, 1))
 	_expect("dialog: shows strong, normal and weak levels in that order in row 3 for a new game", names.call(2, 3) == ["つよい", "ふつう", "よわい"] and _row_shown(dialog, 2))
@@ -150,7 +145,7 @@ func _check_dialog() -> void:
 	var panel: Control = dialog.message_label.get_parent().get_parent()
 	_expect("dialog: fits within the 720px portrait width with all three rows shown", panel.get_combined_minimum_size().x <= 720.0)
 	_expect("row heading: shows mode, side and strength from row 1 down", [0, 1, 2].map(func(r: int) -> String: return dialog.choice_row_label(r).text) == ["対局", "先後", "強さ"])
-	_expect("row heading: uses a 20px font size", dialog.choice_row_label(0).get_theme_font_size(&"font_size") == 20)
+	_expect("row heading: uses a 22px font size", dialog.choice_row_label(0).get_theme_font_size(&"font_size") == 22)
 	_expect("row heading: ignores input", dialog.choice_row_label(0).mouse_filter == Control.MOUSE_FILTER_IGNORE)
 	await process_frame
 	dialog._tween.custom_step(1.0)
@@ -163,7 +158,7 @@ func _check_dialog() -> void:
 	_expect("dialog: keeps its height when the side and strength rows turn transparent", panel.size.y == panel_height)
 	var note := dialog.choice_row_note(1)
 	_expect("dialog: notes that two players take turns on the same screen in the side row for two-player", note.is_visible_in_tree() and note.text == "同じ画面で交互に指します")
-	_expect("dialog: aligns the two-player note with the left edge of the choice buttons", is_equal_approx(note.global_position.x, dialog.choice_button(1, 0).global_position.x))
+	_expect("dialog: centers the two-player note across the whole panel", note.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER and is_equal_approx(note.get_global_rect().get_center().x, panel.get_global_rect().get_center().x))
 	_expect("dialog: shows no note in the strength row for two-player", not dialog.choice_row_note(2).is_visible_in_tree())
 	dialog.choice_button(0, 0).button_pressed = true
 	_expect("dialog: makes the side and strength rows opaque and interactive when vs-AI is pressed", _row_shown(dialog, 1) and _row_shown(dialog, 2))
@@ -286,10 +281,11 @@ func _check_choice_button() -> void:
 	shortest.text = "先手"
 	holder.add_child(shortest)
 	await process_frame
-	_expect("choice button: draws no frame or background", shortest.get_theme_stylebox(&"normal") is StyleBoxEmpty and shortest.get_theme_stylebox(&"pressed") is StyleBoxEmpty and shortest.get_theme_stylebox(&"hover") is StyleBoxEmpty)
+	var selected := shortest.get_theme_stylebox(&"pressed") as StyleBoxFlat
+	_expect("choice button: highlights the selected cell with a gold border", selected.border_color == WaTheme.GOLD and selected != shortest.get_theme_stylebox(&"normal"))
 	_expect("choice button: uses a 24px font size", shortest.get_theme_font_size(&"font_size") == 24)
-	_expect("choice button: draws unselected words in pale washi color", shortest.get_theme_color(&"font_color") == Color("a59b90"))
-	_expect("choice button: draws the selected word in washi color", shortest.get_theme_color(&"font_pressed_color") == Color("fbf8f0"))
+	_expect("choice button: draws unselected words in pale washi color", shortest.get_theme_color(&"font_color") == WaTheme.SUB_TEXT)
+	_expect("choice button: draws the selected word in washi color", shortest.get_theme_color(&"font_pressed_color") == WaTheme.WASHI)
 	_expect("choice button: takes no keyboard focus", shortest.focus_mode == Control.FOCUS_NONE)
 	_expect("choice button: has a hit area at least 56px wide and tall", shortest.size.x >= 56.0 and shortest.size.y >= 56.0)
 	var font := longest.get_theme_font(&"font")
@@ -344,13 +340,11 @@ func _check_win_rate_bar() -> void:
 
 	var bar: WinRateBar = main.win_rate_bar
 	var bar_area := bar.get_node("LayoutContainer/MarginContainer/BarArea")
-	_expect("win-rate bar: draws the sente side of the bar in washi color", bar_area.get_node("SenteBar").color.is_equal_approx(WaTheme.WASHI))
+	_expect("win-rate bar: draws the sente side of the bar in gold", bar_area.get_node("SenteBar").color.is_equal_approx(WaTheme.SENTE_RATE))
 	_expect("win-rate bar: draws the gote side of the bar in grayish ink", bar_area.get_node("GoteBackground").color.is_equal_approx(WaTheme.GOTE_RATE))
-	_expect("win-rate bar: lays an input-ignoring ink panel underneath", bar.get_node_or_null("Frame") is Panel and bar.get_node("Frame").mouse_filter == Control.MOUSE_FILTER_IGNORE)
-	var outline := bar_area.get_node_or_null("BarOutline") as ReferenceRect
-	_expect("win-rate bar: outlines the bar with a thin washi-colored border", outline != null and not outline.editor_only and outline.border_color.is_equal_approx(WaTheme.RULE) and outline.border_width == 1.0)
-	_expect("win-rate bar: is 675x48", bar.size == Vector2(675, 48))
-	_expect("win-rate bar: draws the value text in washi color", bar.sente_value_label.label_settings.font_color.is_equal_approx(WaTheme.WASHI) and bar.gote_value_label.label_settings.font_color.is_equal_approx(WaTheme.WASHI))
+	_expect("win-rate bar: uses a slim track without a frame", bar_area.size.y == 6 and not bar.has_node("Frame"))
+	_expect("win-rate bar: is 740x48", bar.size == Vector2(740, 48))
+	_expect("win-rate bar: draws percentages in washi color", bar.sente_value_label.get_theme_color(&"font_color") == WaTheme.WASHI and bar.gote_value_label.get_theme_color(&"font_color") == WaTheme.WASHI)
 	_expect("win-rate bar: assigns a theme", bar.theme != null)
 	main.engine_worker.stop()
 	bar.update_bar(0.8, true)
@@ -384,16 +378,13 @@ func _check_turn_card() -> void:
 	sente.theme = theme
 	root.add_child(sente)
 	await process_frame
-	_expect("turn card: shows the sente seal and the human player's name for sente", sente.seal_label.text == "先" and sente.name_label.text == "あなた")
+	_expect("turn card: shows the sente seal and the human player's name for sente", sente.seal_label.text == "先手" and sente.name_label.text == "あなた")
 	sente.set_active(true)
-	_expect("turn card: shows the your-turn status when sente is the side to move", sente.status_label.visible and sente.status_label.text == "あなたの番")
-	var inset := Vector2(10, 10)
-	_expect("turn card: insets the highlight 10px from each edge when active", sente.is_active and sente.highlight_rect() == Rect2(inset, sente.size - inset * 2.0))
-	_expect("turn card: fits within 80px height with the status line shown", sente.get_combined_minimum_size().y <= 80.0)
-	_expect("turn card: fits within the 190px portrait width with the status line shown", sente.get_combined_minimum_size().x <= 190.0)
-	var seal: Control = sente.seal_label.get_parent()
-	var line_right: float = sente.highlight_rect().position.x + 4.0
-	_expect("turn card: leaves 12px between the vermilion line and the seal", is_equal_approx(seal.get_global_rect().position.x - sente.get_global_rect().position.x - line_right, 12.0))
+	_expect("turn card: shows the your-turn status when sente is the side to move", sente.status_label.visible and sente.status_label.text == "手番")
+	_expect("turn card: active player uses the full seal", sente.is_active and sente.seal_label.custom_minimum_size == TurnCard.SEAL_SIZE and sente.highlight == 1.0)
+	_expect("turn card: human row fits the desktop tray", sente.get_combined_minimum_size().y <= 60.0 and sente.get_combined_minimum_size().x <= 314.0)
+	sente.set_portrait(true)
+	_expect("turn card: enlarges the seal on a phone", sente.seal_label.custom_minimum_size == Vector2(79, 45))
 	sente.set_active(true)
 	sente.play_emphasis()
 	sente._emphasis_tween.custom_step(TurnCard.EMPHASIS_RISE_SEC)
@@ -446,28 +437,28 @@ func _check_turn_card() -> void:
 	gote.theme = theme
 	root.add_child(gote)
 	await process_frame
-	_expect("turn card: shows the gote seal and the AI name for gote", gote.seal_label.text == "後" and gote.name_label.text == "AI")
+	_expect("turn card: shows the gote seal and the AI name for gote", gote.seal_label.text == "後手" and gote.name_label.text == "AI")
 	gote.set_active(true)
 	_expect("turn card: shows the thinking status when the AI is the side to move", gote.status_label.visible and gote.status_label.text == "考え中…")
 	gote.set_level_name("ふつう")
 	await process_frame
 	_expect("turn card: shows the normal level to the right of the name for gote", gote.level_label.visible and gote.level_label.text == "ふつう")
-	_expect("turn card: fits within 80px height with the level and status line shown", gote.get_combined_minimum_size().y <= 80.0)
-	_expect("turn card: fits within the 190px portrait width with the level and status line shown", gote.get_combined_minimum_size().x <= 190.0)
+	_expect("turn card: fits within 60px height with the level and status line shown", gote.get_combined_minimum_size().y <= 60.0)
+	_expect("turn card: fits within the 314px desktop width with the level and status line shown", gote.get_combined_minimum_size().x <= 314.0)
 	gote.set_active(false)
 	_expect("turn card: keeps the level shown when no longer active", gote.level_label.visible)
 	sente.set_level_name("ふつう")
 	_expect("turn card: shows no level for a human sente", not sente.level_label.visible)
 	gote.set_player("あなた", false)
 	_expect("turn card: switches the name to the human player's when gote changes from AI to human", gote.name_label.text == "あなた")
-	_expect("turn card: switches the status to your-turn when gote changes from AI to human", gote.status_label.text == "あなたの番")
+	_expect("turn card: switches the status to your-turn when gote changes from AI to human", gote.status_label.text == "手番")
 	_expect("turn card: hides the level when gote changes from AI to human", not gote.level_label.visible)
 	sente.set_player("AI", true)
 	sente.set_level_name("よわい")
 	_expect("turn card: switches the status to thinking when sente changes from human to AI", sente.status_label.text == "考え中…")
 	_expect("turn card: shows the weak level when sente changes from human to AI", sente.level_label.visible and sente.level_label.text == "よわい")
 	sente.set_player("先手", false)
-	_expect("turn card: switches the name to sente when sente changes from AI to human", sente.name_label.text == "先手")
+	_expect("turn card: switches the name to sente when sente changes from AI to human", sente.name_label.text == "先手" and not sente.name_label.visible)
 	_expect("turn card: hides the level when sente changes from AI to human", not sente.level_label.visible)
 
 	sente.queue_free()

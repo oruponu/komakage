@@ -11,42 +11,48 @@
 [ext_resource type="Script" uid="uid://ds7fxclfo6jh0" path="res://scripts/audio/game_audio_player.gd" id="8_yyfjg"]
 [ext_resource type="Script" uid="uid://cud10ascx1e23" path="res://scripts/game/engine_worker.gd" id="10_a8run"]
 
+[ext_resource type="Texture2D" path="res://assets/images/yubae/undo.svg" id="icon_undo"]
+[ext_resource type="Texture2D" path="res://assets/images/yubae/hint.svg" id="icon_hint"]
+[ext_resource type="Texture2D" path="res://assets/images/yubae/list.svg" id="icon_list"]
+[ext_resource type="Texture2D" path="res://assets/images/yubae/menu.svg" id="icon_menu"]
+
 [node name="Main" type="Node2D" unique_id=1752977430]
 script = ExtResource("1_7mycd")
 
 [node name="Board" parent="." unique_id=1318660687 instance=ExtResource("1_ig7tw")]
-position = Vector2(485, 135)
+position = Vector2(449, 68)
+scale = Vector2(1.114286, 1.114286)
 piece_scene = ExtResource("2_0xm2m")
 
 [node name="SentePieceStand" parent="." unique_id=467315102 instance=ExtResource("4_1bvp3")]
-position = Vector2(1162.5, 297.5)
+position = Vector2(1219, 550)
 
 [node name="GotePieceStand" parent="." unique_id=499889402 instance=ExtResource("4_1bvp3")]
-position = Vector2(347.5, 112.5)
+position = Vector2(63, 124)
 is_gote = true
 
 [node name="GoteTurnCard" type="PanelContainer" parent="." unique_id=11973371]
-offset_left = 75.0
-offset_top = 112.5
-offset_right = 300.0
-offset_bottom = 192.5
+offset_left = 65.0
+offset_top = 50.0
+offset_right = 379.0
+offset_bottom = 110.0
 script = ExtResource("5_ouso4")
 is_gote = true
 metadata/_custom_type_script = "uid://mepjwlykjx1s"
 
 [node name="SenteTurnCard" type="PanelContainer" parent="." unique_id=658296064]
-offset_left = 75.0
-offset_top = 707.5
-offset_right = 300.0
-offset_bottom = 787.5
+offset_left = 1221.0
+offset_top = 755.0
+offset_right = 1535.0
+offset_bottom = 815.0
 script = ExtResource("5_ouso4")
 metadata/_custom_type_script = "uid://mepjwlykjx1s"
 
 [node name="MoveHistoryPanel" parent="." unique_id=1301858096 instance=ExtResource("5_272bh")]
-offset_left = 1300.0
-offset_top = 112.5
-offset_right = 1525.0
-offset_bottom = 787.5
+offset_left = 1207.0
+offset_top = 43.0
+offset_right = 1549.0
+offset_bottom = 411.0
 
 [node name="LastMovePanel" type="PanelContainer" parent="." unique_id=1036020635]
 visible = false
@@ -56,54 +62,77 @@ offset_bottom = 40.0
 [node name="LastMoveLabel" type="Label" parent="LastMovePanel" unique_id=68474242]
 layout_mode = 2
 theme_type_variation = &"LastMoveLabel"
-horizontal_alignment = 1
+horizontal_alignment = 2
 vertical_alignment = 1
 
 [node name="HistoryBackdrop" type="ColorRect" parent="." unique_id=1360369668]
 visible = false
 offset_right = 40.0
 offset_bottom = 40.0
-color = Color(0.16862746, 0.14901961, 0.13333334, 0.4)
+color = Color(0.035, 0.016, 0.008, 0.64)
 
 [node name="ButtonContainer" type="BoxContainer" parent="." unique_id=2079474357]
-offset_left = 75.0
-offset_top = 330.0
-offset_right = 300.0
-offset_bottom = 590.0
-theme_override_constants/separation = 12
+offset_left = 81.0
+offset_top = 570.0
+offset_right = 363.0
+offset_bottom = 713.0
+theme_override_constants/separation = 17
 vertical = true
-
-[node name="NewGameButton" type="Button" parent="ButtonContainer" unique_id=1480834768]
-layout_mode = 2
-theme_override_font_sizes/font_size = 32
-text = "新規対局"
 
 [node name="UndoButton" type="Button" parent="ButtonContainer" unique_id=882402679]
 layout_mode = 2
-theme_override_font_sizes/font_size = 32
+size_flags_horizontal = 3
+size_flags_vertical = 3
 text = "待った"
+icon = ExtResource("icon_undo")
 
 [node name="HintButton" type="Button" parent="ButtonContainer" unique_id=797740449]
 layout_mode = 2
-theme_override_font_sizes/font_size = 32
+size_flags_horizontal = 3
+size_flags_vertical = 3
 text = "ヒント"
-
-[node name="ResignButton" type="Button" parent="ButtonContainer" unique_id=1655901752]
-layout_mode = 2
-theme_override_font_sizes/font_size = 32
-text = "投了"
+icon = ExtResource("icon_hint")
 
 [node name="HistoryButton" type="Button" parent="ButtonContainer" unique_id=763771647]
 visible = false
 layout_mode = 2
-theme_override_font_sizes/font_size = 32
+size_flags_horizontal = 3
+size_flags_vertical = 3
 text = "棋譜"
+icon = ExtResource("icon_list")
+
+[node name="MenuButton" type="Button" parent="ButtonContainer" unique_id=1225823296]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+text = "メニュー"
+icon = ExtResource("icon_menu")
+
+[node name="Actions" type="BoxContainer" parent="." unique_id=1073938360]
+offset_left = 81.0
+offset_top = 737.0
+offset_right = 363.0
+offset_bottom = 801.0
+theme_override_constants/separation = 0
+
+[node name="NewGameButton" type="Button" parent="Actions" unique_id=1480834768]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+text = "新規対局"
+
+[node name="ResignButton" type="Button" parent="Actions" unique_id=1655901752]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+text = "投了"
 
 [node name="WinRateBar" parent="." unique_id=556437155 instance=ExtResource("7_b1x3f")]
-offset_left = 462.5
-offset_top = 806.0
-offset_right = 1137.5
-offset_bottom = 854.0
+offset_left = 430.0
+offset_top = 830.0
+offset_right = 1170.0
+offset_bottom = 878.0
 
 [node name="CommonDialog" parent="." unique_id=1564605611 instance=ExtResource("3_h2yge")]
 visible = false

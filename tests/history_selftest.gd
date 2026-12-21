@@ -44,13 +44,21 @@ func _check_last_entry(main: Node2D) -> void:
 	_expect("last_move_label: shows the starting position", label.text == "開始局面")
 
 	panel.add_move(1, _make_record(main), null)
-	_expect("last_entry_text: prefixes a move row with its move count", panel.last_entry_text() == "1 ▲７六歩")
-	_expect("last_move_label: shows the move", label.text == "1 ▲７六歩")
+	_expect("last_entry_text: prefixes a move row with its move count", panel.last_entry_text() == "1手目　▲７六歩")
+	_expect("last_move_label: shows the move", label.text == "1手目　▲７六歩")
 
+	var notified: Array[int] = []
+	var on_changed := func() -> void: notified.append(panel.heading_move_count())
+	panel.entries_changed.connect(on_changed)
 	panel.add_ending(2, GameEnding.Type.RESIGNATION, true)
+	panel.entries_changed.disconnect(on_changed)
+	_expect("move history: the heading count is already correct when the ending is announced", notified == [1])
 	_expect("last_entry_text: omits the move count for a game-end row", panel.last_entry_text() == "△投了")
 
+	_expect("move history: the heading counts only moves after the game ends", panel.heading_move_count() == 1)
+
 	panel.remove_last_move()
+	_expect("move history: the heading counts the last move", panel.heading_move_count() == 1)
 	panel.add_ending(2, GameEnding.Type.CHECKMATE, true)
 	_expect("last_entry_text: shows the checkmate text for a checkmate row", panel.last_entry_text() == "詰み")
 
@@ -60,10 +68,11 @@ func _check_last_entry(main: Node2D) -> void:
 	_expect("format_move_notation: uses the same-square notation for a move to the previous destination", MoveHistoryPanel.format_move_notation(recapture, first) == "△同　歩")
 
 	panel.remove_last_move()
-	_expect("last_move_label: reverts to the previous row when the last row is removed", label.text == "1 ▲７六歩")
+	_expect("last_move_label: reverts to the previous row when the last row is removed", label.text == "1手目　▲７六歩")
 
 	panel.clear()
 	_expect("last_entry_text: returns an empty string right after clear", panel.last_entry_text() == "")
+	_expect("move history: the heading count is 0 right after clear", panel.heading_move_count() == 0)
 	_expect("last_move_label: is empty right after clear", label.text == "")
 
 	panel.add_game_start(0)

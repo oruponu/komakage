@@ -38,6 +38,7 @@ func _initialize() -> void:
 	await _check_input_blocked_while_moving(main)
 	await _check_capture_flight(main)
 	await _check_count_on_arrival(main)
+	await _check_full_trays(main)
 
 	main.queue_free()
 	for i in 10:
@@ -45,6 +46,50 @@ func _initialize() -> void:
 
 	print("== board_view_selftest: %s ==" % ("FAIL (%d)" % _failures if _failures > 0 else "ALL PASS"))
 	quit(1 if _failures > 0 else 0)
+
+
+func _check_full_trays(main: Node2D) -> void:
+	main._reset_game(MatchSettings.new())
+	main.engine_worker.stop()
+	var game: GameState = main.game_state
+	for row in 9:
+		for col in 9:
+			var piece := game.get_piece(col, row)
+			if piece == null or piece.piece_type == PieceState.Type.KING:
+				continue
+			if piece.piece_type == PieceState.Type.PAWN and not piece.is_gote and col < 3:
+				game.return_to_hand(piece)
+			else:
+				game.capture(piece)
+
+	for flipped in [false, true]:
+		main.board_view.set_flipped(flipped)
+		main.layout.set_flipped(flipped)
+		main.board_view.rebuild()
+		for portrait in [false, true]:
+			main.layout.apply(portrait, Vector2(720, 1280) if portrait else Vector2(1600, 900))
+			await process_frame
+			for stand: PieceStand in [main.sente_piece_stand, main.gote_piece_stand]:
+				var tray := Rect2(Vector2.ZERO, stand.get_stand_size())
+				var kinds: Array[PieceState.Type] = []
+				var correct := true
+				for child in stand.get_children():
+					if child is Piece and child.visible:
+						kinds.append(child.state.piece_type)
+						var event := InputEventMouseButton.new()
+						event.position = child.global_position
+						correct = correct and main._tap_state(event, InputController.OUTSIDE) == child.state
+						correct = correct and child.scale.is_equal_approx(Vector2(0.5, 0.5))
+						correct = correct and (child.rotation_degrees == 180.0) == stand.is_far_side()
+				_expect("full tray: shows all seven types with matching tap targets and orientation", kinds.size() == 7 and correct)
+				var pawn_label: Label = stand._labels[PieceState.Type.PAWN]
+				_expect("full tray: counts all pawns including a two-digit total", pawn_label.visible and pawn_label.text == ("6" if stand.is_gote else "12"))
+				for kind in stand._labels:
+					var badge: Label = stand._labels[kind]
+					if not badge.visible:
+						continue
+					var rect := badge.get_rect()
+					_expect("full tray: the badge is inside the tray and its edge selects the same stack", tray.encloses(rect) and stand.piece_at(rect.position + Vector2(1, 16)).piece_type == kind and stand.piece_at(rect.end - Vector2(1, 16)).piece_type == kind)
 
 
 func _cell_position(col: int, row: int) -> Vector2:
@@ -420,7 +465,7 @@ func _check_horizontal_stand(main: Node2D) -> void:
 	var sente_stand: PieceStand = main.sente_piece_stand
 	var gote_stand: PieceStand = main.gote_piece_stand
 
-	_expect("piece stand: get_stand_size returns 90x490 when vertical", sente_stand.get_stand_size() == Vector2(90, 490))
+	_expect("piece stand: get_stand_size returns 318x178 in landscape", sente_stand.get_stand_size() == Vector2(318, 178))
 
 	var gote_hand: PieceState = main.game_state.get_piece(6, 6)
 	main.game_state.capture(gote_hand)
@@ -428,21 +473,21 @@ func _check_horizontal_stand(main: Node2D) -> void:
 
 	sente_stand.set_horizontal(true)
 	gote_stand.set_horizontal(true)
-	_expect("piece stand: get_stand_size returns 630x70 when horizontal", sente_stand.get_stand_size() == Vector2(630, 70))
+	_expect("piece stand: get_stand_size returns 672x94 in portrait", sente_stand.get_stand_size() == Vector2(672, 94))
 
 	var sente_pawn: Piece = main.board_view._node_for(main.game_state.find_hand_piece(false, PieceState.Type.PAWN))
 	var sente_label: Label = sente_stand._labels[PieceState.Type.PAWN]
-	_expect("horizontal stand: places the sente pawn in the rightmost slot", sente_pawn.position == Vector2(630 - 90 + 35, 35))
-	_expect("horizontal stand: places the sente count label right of the piece", sente_label.visible and sente_label.position == sente_pawn.position + Vector2(35, 0))
+	_expect("horizontal stand: places the sente pawn in the rightmost slot", sente_pawn.position == Vector2(612, 47))
+	_expect("horizontal stand: places the sente count label right of the piece", sente_label.visible and sente_label.get_rect().get_center() == sente_pawn.position + Vector2(28, 21) and sente_label.z_index > PieceWorld.RESTING_Z_INDEX)
 	_expect("horizontal stand: piece_at returns a piece at the sente pawn position", sente_stand.piece_at(sente_pawn.position) != null)
 
 	var gote_pawn: Piece = main.board_view._node_for(gote_hand)
-	_expect("horizontal stand: places the gote pawn in the leftmost slot", gote_pawn.position == Vector2(55, 35))
+	_expect("horizontal stand: places the gote pawn in the leftmost slot", gote_pawn.position == Vector2(60, 47))
 
 	sente_stand.set_horizontal(false)
 	gote_stand.set_horizontal(false)
-	_expect("stand back to vertical: places the sente pawn at the bottom", sente_pawn.position == Vector2(35, 490 - 35))
-	_expect("stand back to vertical: places the gote pawn at the top", gote_pawn.position == Vector2(55, 35))
+	_expect("stand back to vertical: places the sente pawn at the bottom", sente_pawn.position == Vector2(268.5, 127))
+	_expect("stand back to vertical: places the gote pawn at the top", gote_pawn.position == Vector2(49.5, 51))
 
 
 func _check_flip_during_tween(main: Node2D) -> void:

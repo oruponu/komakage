@@ -341,7 +341,7 @@ func _check_check_marks() -> void:
 	var deadline := Time.get_ticks_msec() + 10000
 	while main.is_ai_thinking and Time.get_ticks_msec() < deadline:
 		await process_frame
-	_expect("AI move: shows the your-turn status on the sente turn card after the move", main.sente_turn_card.status_label.visible and main.sente_turn_card.status_label.text == "あなたの番" and not main.gote_turn_card.is_active)
+	_expect("AI move: shows the your-turn status on the sente turn card after the move", main.sente_turn_card.status_label.visible and main.sente_turn_card.status_label.text == "手番" and not main.gote_turn_card.is_active)
 	await _finish_main(main)
 
 
@@ -645,8 +645,8 @@ func _check_new_game_unflips() -> void:
 	await process_frame
 	_expect("new game: unflips the board when the dialog switches a flipped game to two-player mode", not main.board.is_flipped)
 	_expect("new game: names the turn cards sente and gote when the dialog switches a flipped game to two-player mode", main.sente_turn_card.name_label.text == "先手" and main.gote_turn_card.name_label.text == "後手")
-	_expect("new game: restores both piece stand positions when the dialog switches a flipped game to two-player mode", main.sente_piece_stand.position == Vector2(1162.5, 297.5) and main.gote_piece_stand.position == Vector2(347.5, 112.5))
-	_expect("new game: restores both turn card positions when the dialog switches a flipped game to two-player mode", main.sente_turn_card.position == Vector2(75, 707.5) and main.gote_turn_card.position == Vector2(75, 112.5))
+	_expect("new game: restores both piece stand positions when the dialog switches a flipped game to two-player mode", main.sente_piece_stand.position == Vector2(1219, 550) and main.gote_piece_stand.position == Vector2(63, 124))
+	_expect("new game: restores both turn card positions when the dialog switches a flipped game to two-player mode", main.sente_turn_card.position == Vector2(1221, 755) and main.gote_turn_card.position == Vector2(65, 50))
 	_expect("save: saves the opponent as two-player mode when it is chosen for a new game", _read_save().get("opponent") == 1)
 	_expect("save: keeps the previous player side when two-player mode is chosen for a new game", _read_save().get("player_is_gote") == true)
 	await _finish_main(main)

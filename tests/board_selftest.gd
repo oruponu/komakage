@@ -91,6 +91,11 @@ func _check_tatami_texture() -> void:
 
 
 func _check_texture_files() -> void:
+	for file_name: String in ["crest.png", "kaya.webp", "maple.png", "tatami.webp", "tray.png", "tray_wide.png"]:
+		var path := "res://assets/images/yubae/" + file_name
+		var import := ConfigFile.new()
+		_expect("image files: %s loads as a texture" % file_name, ResourceLoader.exists(path) and load(path) is Texture2D)
+		_expect("image files: %s generates mipmaps on import" % file_name, import.load(path + ".import") == OK and import.get_value("params", "mipmaps/generate", false) == true)
 	_expect_texture_size("image files: board wood grain measures 675x675", "res://assets/images/wood_board.png", Vector2(675, 675))
 	_expect_texture_size("image files: vertical piece stand wood grain measures 90x490", "res://assets/images/wood_stand.png", Vector2(90, 490))
 	_expect_texture_size("image files: horizontal piece stand wood grain measures 630x70", "res://assets/images/wood_stand_wide.png", Vector2(630, 70))
@@ -112,13 +117,13 @@ func _expect_texture_size(label: String, path: String, size: Vector2) -> void:
 func _check_surfaces() -> void:
 	var stand: PieceStand = load("res://scenes/piece_stand/piece_stand.tscn").instantiate()
 	root.add_child(stand)
-	_expect("board: uses the board wood grain image on its top face", Board.SURFACE_TEXTURE.get_size() == Vector2(675, 675))
+	_expect("board: uses the board wood grain image on its top face", Board.SURFACE_TEXTURE.resource_path.ends_with("/yubae/kaya.webp") and Board.SURFACE_TEXTURE.get_width() >= 756)
 	_expect("board: places 4 star points where the 3rd and 6th lines cross", Board.STAR_POINTS == [Vector2(210, 210), Vector2(420, 210), Vector2(210, 420), Vector2(420, 420)])
-	_expect("piece stand: uses the vertical wood grain on its top face when vertical", stand.surface_texture() == PieceStand.SURFACE_TEXTURE)
+	_expect("piece stand: uses the black lacquer tray in landscape", stand.surface_texture() == PieceStand.SURFACE_TEXTURE)
 	stand.set_horizontal(true)
-	_expect("piece stand: switches to the horizontal wood grain when set horizontal", stand.surface_texture() == PieceStand.WIDE_SURFACE_TEXTURE)
+	_expect("piece stand: switches to the wide black lacquer tray in portrait", stand.surface_texture() == PieceStand.WIDE_SURFACE_TEXTURE)
 	stand.set_horizontal(false)
-	_expect("piece stand: switches back to the vertical wood grain when set vertical again", stand.surface_texture() == PieceStand.SURFACE_TEXTURE)
+	_expect("piece stand: switches back to the desktop tray on return to landscape", stand.surface_texture() == PieceStand.SURFACE_TEXTURE)
 	stand.queue_free()
 
 
@@ -143,7 +148,7 @@ func _check_frame_rects() -> void:
 func _check_last_move(main: Node2D) -> void:
 	var board: Board = main.board
 	board.update_last_move_highlight(2, 5)
-	_expect("last-move highlight: uses a translucent vermilion color", board._last_move_rect.color == Color("b8322a4d"))
+	_expect("last-move highlight: uses a translucent vermilion color", board._last_move_rect.color == Color("b2231166"))
 	_expect("last-move highlight: draws below the pieces", board._last_move_rect.get_index() == 0)
 	_expect("last-move highlight: starts fully transparent", board._last_move_rect.modulate.a == 0.0)
 	await create_timer(0.3).timeout
@@ -166,7 +171,7 @@ func _check_last_move(main: Node2D) -> void:
 
 func _check_check_highlight(main: Node2D) -> void:
 	var board: Board = main.board
-	_expect("checked square: uses a translucent vermilion fill", Board.CHECK_FILL_COLOR == Color("b8322a40"))
+	_expect("checked square: uses a translucent vermilion fill", Board.CHECK_FILL_COLOR == Color("bf1f15b5"))
 
 	board.update_last_move_highlight(4, 7)
 	board.show_check_highlight(4, 8)

@@ -20,7 +20,7 @@ func request_new_game(current: MatchSettings) -> MatchSettings:
 	var rows := [OPPONENT_NAMES, SIDE_NAMES, GameConfig.AI_LEVEL_NAMES]
 	var selected: Array[int] = [current.opponent, 1 if current.player_is_gote else 0, current.ai_level]
 	_common_dialog.choice_selected.connect(_on_new_game_choice_selected)
-	var chosen: Array[int] = await _common_dialog.ask_user_with_choices("対局をはじめますか？", ROW_LABELS, rows, selected, "はじめる", "はじめない", true)
+	var chosen: Array[int] = await _common_dialog.ask_user_with_choices("新 規 対 局", ROW_LABELS, rows, selected, "はじめる", "戻る", true)
 	_common_dialog.choice_selected.disconnect(_on_new_game_choice_selected)
 	if chosen.is_empty():
 		return null

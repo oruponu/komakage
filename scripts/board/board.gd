@@ -6,40 +6,34 @@ extends Node2D
 @export var piece_scene: PackedScene
 
 
-const SURFACE_TEXTURE: Texture2D = preload("res://assets/images/wood_board.png")
+const SURFACE_TEXTURE: Texture2D = preload("res://assets/images/yubae/kaya.webp")
 const STAR_POINTS: Array[Vector2] = [Vector2(210, 210), Vector2(420, 210), Vector2(210, 420), Vector2(420, 420)]
-const TEXT_COLOR = WaTheme.SUMI
-const LINE_COLOR = Color("3a2410b8")
-const LINE_WIDTH = 2.0
-const STAR_COLOR = Color("2a1808")
-const STAR_RADIUS = 4.0
-const EDGE_COLOR = Color("ac7b3e")
-const EDGE_BOTTOM_COLOR = Color("855a26")
-const EDGE_HEIGHT = 12.0
-const EDGE_BOTTOM_HEIGHT = 4.0
-const GROUND_SHADOW_COLOR = Color("3e301645")
-const GROUND_SHADOW_SIZE = 20
-const GROUND_SHADOW_OFFSET = Vector2(0, 14)
-const GUIDE_DOT_COLOR = Color("2b262259")
+const TEXT_COLOR = Color("422008")
+const LINE_COLOR = Color("492612d6")
+const LINE_WIDTH = 1.2
+const STAR_COLOR = Color("422008")
+const STAR_RADIUS = 3.7
+const GUIDE_DOT_COLOR = Color("55301eaa")
 const GUIDE_DOT_RADIUS = 8.0
 const GUIDE_DOT_RIM_COLOR = Color(WaTheme.WASHI, 0.7)
 const GUIDE_DOT_RIM_WIDTH = 1.5
-const CAPTURE_CORNER_COLOR = Color("2b2622bf")
+const CAPTURE_CORNER_COLOR = Color("b32414")
 const CAPTURE_CORNER_LENGTH = 13.0
 const CAPTURE_CORNER_WIDTH = 3.0
 const CAPTURE_CORNER_INSET = 2.0
-const HOVER_FRAME_COLOR = CAPTURE_CORNER_COLOR
+const HOVER_FRAME_COLOR = Color("733314")
 const HOVER_FRAME_WIDTH = 2.0
 const NO_HOVER = Vector2i(-1, -1)
-const LAST_MOVE_COLOR = Color("b8322a4d")
+const LAST_MOVE_COLOR = Color("b2231166")
 const LAST_MOVE_FADE_SEC = 0.2
 const ORIGIN_FADE_IN_SEC = 0.2
 const ORIGIN_HOLD_SEC = 0.5
 const ORIGIN_FADE_OUT_SEC = 0.3
 const SELECTION_WIDTH = 4.0
-const SELECTION_RIM_WIDTH = 2.0
-const CHECK_FILL_COLOR = Color("b8322a40")
-const MARGIN = 22.5
+const SELECTION_RIM_WIDTH = 1.5
+const CHECK_FILL_COLOR = Color("bf1f15b5")
+const MARGIN = 27.0
+const GRID_WIDTH = GameConfig.GRID_SIZE * GameConfig.BOARD_COLS
 
 
 var is_flipped: bool = false
@@ -59,7 +53,17 @@ var _check_seal: CheckSeal = null
 
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+
+func fit(top_left: Vector2, cell_width: float) -> void:
+	position = top_left + Vector2.ONE * MARGIN
+	scale = Vector2.ONE * cell_width / GameConfig.GRID_SIZE
 	queue_redraw()
+
+
+func surface_rect() -> Rect2:
+	return Rect2(position - Vector2.ONE * MARGIN, Vector2.ONE * (GRID_WIDTH * scale.x + MARGIN * 2))
 
 
 func set_flipped(flipped: bool) -> void:
@@ -97,60 +101,48 @@ func _cell_top_left(col: int, row: int) -> Vector2:
 func _draw() -> void:
 	var board_width := GameConfig.GRID_SIZE * GameConfig.BOARD_COLS
 	var board_height := GameConfig.GRID_SIZE * GameConfig.BOARD_ROWS
-	var surface := Rect2(
-		Vector2(-MARGIN, -MARGIN),
-		Vector2(board_width + MARGIN * 2, board_height + MARGIN * 2)
-	)
-	draw_style_box(
-		edge_style(EDGE_BOTTOM_COLOR, GROUND_SHADOW_COLOR, GROUND_SHADOW_SIZE, GROUND_SHADOW_OFFSET),
-		surface.grow_side(SIDE_TOP, -(EDGE_HEIGHT + EDGE_BOTTOM_HEIGHT)).grow_side(SIDE_BOTTOM, EDGE_HEIGHT + EDGE_BOTTOM_HEIGHT)
-	)
-	draw_rect(surface.grow_side(SIDE_TOP, -EDGE_HEIGHT).grow_side(SIDE_BOTTOM, EDGE_HEIGHT), EDGE_COLOR)
-	draw_texture_rect(SURFACE_TEXTURE, surface, false)
+	var rim := MARGIN / scale.x
+	var surface := Rect2(0, 0, board_width, board_height).grow(rim)
+	var face := surface.grow_side(SIDE_BOTTOM, 12.0 if scale.x == 1.0 else 16.0)
+	draw_style_box(WaTheme.shadowed_box(Color("4c250f"), Color("000000aa"), 36, Vector2(-12, 22)), face)
+	draw_texture_rect(SURFACE_TEXTURE, face, false)
 
 	for col in range(GameConfig.BOARD_COLS + 1):
 		var start_pos := Vector2(col * GameConfig.GRID_SIZE, 0)
 		var end_pos := Vector2(col * GameConfig.GRID_SIZE, board_height)
-		draw_line(start_pos, end_pos, LINE_COLOR, LINE_WIDTH)
+		draw_line(start_pos, end_pos, LINE_COLOR, LINE_WIDTH, true)
 
 	for row in range(GameConfig.BOARD_ROWS + 1):
 		var start_pos := Vector2(0, row * GameConfig.GRID_SIZE)
 		var end_pos := Vector2(board_width, row * GameConfig.GRID_SIZE)
-		draw_line(start_pos, end_pos, LINE_COLOR, LINE_WIDTH)
+		draw_line(start_pos, end_pos, LINE_COLOR, LINE_WIDTH, true)
+
+	draw_rect(Rect2(0, 0, board_width, board_height), LINE_COLOR, false, 1.5, true)
 
 	for point in STAR_POINTS:
-		draw_circle(point, STAR_RADIUS, STAR_COLOR)
+		draw_circle(point, STAR_RADIUS, STAR_COLOR, true, -1.0, true)
 
 	_draw_coordinates()
 
 
-static func edge_style(color: Color, shadow_color: Color, shadow_size: int, shadow_offset: Vector2) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.shadow_color = shadow_color
-	style.shadow_size = shadow_size
-	style.shadow_offset = shadow_offset
-	return style
-
-
 func _draw_coordinates() -> void:
-	var font := ThemeDB.get_fallback_font()
-	var font_size := 16
-	var offset_y := -5
-	var offset_x := 3
+	var font := WaTheme.STRONG_FONT
+	var font_size := 17
+	var rim := MARGIN / scale.x
+	var baseline := (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
 
 	for col in range(GameConfig.BOARD_COLS):
 		var text := col_label(col)
 		var pos_x := col * GameConfig.GRID_SIZE
-		var pos := Vector2(pos_x, offset_y)
+		var pos := Vector2(pos_x, baseline - rim * 0.5)
 		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, GameConfig.GRID_SIZE, font_size, TEXT_COLOR)
 
 	for row in range(GameConfig.BOARD_ROWS):
 		var text := row_label(row)
-		var pos_x := GameConfig.BOARD_COLS * GameConfig.GRID_SIZE + offset_x
-		var cell_center_y := row * GameConfig.GRID_SIZE + (GameConfig.GRID_SIZE / 2.0) + (font_size / 3.0)
+		var pos_x := GRID_WIDTH
+		var cell_center_y := row * GameConfig.GRID_SIZE + (GameConfig.GRID_SIZE / 2.0) + baseline
 		var pos := Vector2(pos_x, cell_center_y)
-		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, TEXT_COLOR)
+		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, rim, font_size, TEXT_COLOR)
 
 
 func clear_overlays() -> void:
@@ -186,7 +178,7 @@ func _draw_guides() -> void:
 	for coord in _active_guides:
 		var center := cell_to_position(coord.x, coord.y)
 		if coord in _capture_guides:
-			_draw_capture_corners(center, half)
+			_draw_capture_corners(_guide_layer, center, half)
 		else:
 			_guide_layer.draw_circle(center, GUIDE_DOT_RADIUS, GUIDE_DOT_COLOR)
 			_guide_layer.draw_arc(center, GUIDE_DOT_RADIUS + GUIDE_DOT_RIM_WIDTH / 2.0, 0.0, TAU, 32, GUIDE_DOT_RIM_COLOR, GUIDE_DOT_RIM_WIDTH, true)
@@ -209,7 +201,7 @@ func clear_hover() -> void:
 	show_hover(NO_HOVER)
 
 
-func _draw_capture_corners(center: Vector2, half: Vector2) -> void:
+func _draw_capture_corners(layer: CanvasItem, center: Vector2, half: Vector2) -> void:
 	var near := CAPTURE_CORNER_INSET
 	var far := CAPTURE_CORNER_INSET + CAPTURE_CORNER_LENGTH
 	var inner := CAPTURE_CORNER_INSET + CAPTURE_CORNER_WIDTH
@@ -221,7 +213,7 @@ func _draw_capture_corners(center: Vector2, half: Vector2) -> void:
 		var points := PackedVector2Array()
 		for point in corner:
 			points.append(center + (point - half) * flip)
-		_guide_layer.draw_colored_polygon(points, CAPTURE_CORNER_COLOR)
+		layer.draw_colored_polygon(points, CAPTURE_CORNER_COLOR)
 
 
 func show_selection(coord: Vector2i) -> void:
@@ -238,7 +230,7 @@ func show_selection(coord: Vector2i) -> void:
 func _draw_selection() -> void:
 	var cell := Rect2(0, 0, GameConfig.GRID_SIZE, GameConfig.GRID_SIZE)
 	for rect in frame_rects(cell, SELECTION_WIDTH):
-		_selection_rect.draw_rect(rect, WaTheme.SHU)
+		_selection_rect.draw_rect(rect, HOVER_FRAME_COLOR)
 	for rect in frame_rects(cell.grow(-SELECTION_WIDTH), SELECTION_RIM_WIDTH):
 		_selection_rect.draw_rect(rect, WaTheme.WASHI)
 
@@ -325,6 +317,8 @@ func show_check_highlight(col: int, row: int) -> void:
 		_check_fill.size = Vector2(GameConfig.GRID_SIZE, GameConfig.GRID_SIZE)
 		_check_fill.color = CHECK_FILL_COLOR
 		_check_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var half := _check_fill.size / 2.0
+		_check_fill.draw.connect(_draw_capture_corners.bind(_check_fill, half, half))
 		add_child(_check_fill)
 		move_child(_check_fill, 0)
 		if _last_move_rect != null:

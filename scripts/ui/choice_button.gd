@@ -4,8 +4,7 @@ extends Button
 
 
 const UNDERLINE_THICKNESS = 3.0
-const UNDERLINE_GAP = 2.0
-const MIN_SIZE = Vector2(56, 56)
+const MIN_SIZE = Vector2(56, 64)
 const GROW_SEC = 0.15
 const SHRINK_SEC = 0.1
 
@@ -28,7 +27,7 @@ func _init() -> void:
 
 func _draw() -> void:
 	if underline_ratio > 0.0:
-		draw_rect(drawn_underline_rect(), WaTheme.SHU)
+		draw_rect(drawn_underline_rect(), WaTheme.GOLD)
 
 
 static func motion_sec(ratio: float, pressed: bool) -> float:
@@ -39,8 +38,7 @@ func underline_rect() -> Rect2:
 	var font := get_theme_font(&"font")
 	var font_size := get_theme_font_size(&"font_size")
 	var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var text_bottom := size.y / 2.0 + font.get_height(font_size) / 2.0
-	var top := minf(text_bottom + UNDERLINE_GAP, size.y - UNDERLINE_THICKNESS)
+	var top := size.y - UNDERLINE_THICKNESS
 	return Rect2((size.x - text_width) / 2.0, top, text_width, UNDERLINE_THICKNESS)
 
 

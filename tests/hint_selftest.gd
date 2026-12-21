@@ -521,7 +521,7 @@ func _check_arrows_follow_analysis() -> void:
 	var other: PieceState = first_pawn if main.game_state.find_hand_piece(false, PieceState.Type.PAWN) == second_pawn else second_pawn
 	main.input_controller._pick_up(other, true)
 	main.board_view._node_for(other).global_position = main.board.to_global(Vector2(400, 400))
-	_expect("hint arrow: uses the held piece position as the source with 2 hand pieces of the same type", drop_arrow.source.call() == Vector2(400, 400))
+	_expect("hint arrow: uses the held piece position as the source with 2 hand pieces of the same type", drop_arrow.source.call().is_equal_approx(Vector2(400, 400)))
 
 	main._hint_moves.assign([_move(0.60), drop])
 	main._show_hint_arrows()
