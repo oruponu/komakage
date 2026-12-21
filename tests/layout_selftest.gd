@@ -246,6 +246,11 @@ func _check_scene_positions(scene: PackedScene) -> void:
 	_expect("landscape: keeps the scene scale of the board", main.board.scale.is_equal_approx(board_scale))
 	_expect("landscape: keeps the scene size of the win-rate bar", main.win_rate_bar.size == bar_size)
 	_expect("landscape: keeps the scene separation of the actions", main.actions.get_theme_constant("separation") == 22)
+	main.layout.set_checked_side(true)
+	var seal: CheckSeal = main.board._check_seal
+	_expect("landscape: anchors gote's mark to the edited far stand", seal.global_position.is_equal_approx(expected.GotePieceStand + Vector2(159, 242)))
+	main.layout.set_flipped(true)
+	_expect("landscape: follows the same player to the edited near stand when flipped", seal.global_position.is_equal_approx(expected.SentePieceStand + Vector2(159, -64)))
 	main.queue_free()
 	await _wait_frames(3)
 

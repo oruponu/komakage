@@ -22,6 +22,7 @@ func _initialize() -> void:
 	await _check_restore_after_undoing_resignation()
 	await _check_restore_while_mated()
 	await _check_check_marks()
+	await _check_countercheck()
 	await _check_mate_by_move()
 	await _check_ai_mated()
 	await _check_invalid_save()
@@ -271,7 +272,7 @@ func _check_restore_while_mated() -> void:
 	_expect("resume: assigns a theme to the dialog", main.common_dialog.overlay.theme != null)
 	_expect("resume: keeps the sente turn card highlight during the checkmate prompt", main.sente_turn_card.is_active)
 	_expect("resume: highlights the checked square of the side to move even when mated", main.board._check_fill != null and main.board._check_fill.position == Vector2(350, 490))
-	_expect("resume: does not show the checkmate mark when resuming a mated position", not main.board.is_check_seal_playing())
+	_expect("resume: skips both seals when resuming a mated position", main.board._check_seal == null or not main.board._check_seal.visible)
 
 	main.common_dialog._on_no_pressed()
 	await process_frame
@@ -301,7 +302,21 @@ func _check_check_marks() -> void:
 	var main := await _start_main()
 	main.engine_worker.stop()
 	_expect("resume: highlights the checked square of the side to move in check", main.board._check_fill != null and main.board._check_fill.position == Vector2(280, 0))
-	_expect("resume: does not show the check mark in check", not main.board.is_check_seal_playing())
+	var seal: CheckSeal = main.board._check_seal
+	_expect("resume: restores the resting check mark without replaying the press", seal != null and seal.visible and not seal.is_playing() and seal.scale.is_equal_approx(Vector2.ONE * 0.8))
+	_expect("resume: places the mark below the checked gote's far stand", seal != null and seal.global_position.is_equal_approx(main.gote_piece_stand.position + Vector2(159, 242)))
+	await _finish_main(main)
+
+	_write_game(check_moves, {"player_is_gote": true})
+	main = await _start_main()
+	seal = main.board._check_seal
+	_expect("flipped: places the mark above the checked gote's near stand", seal != null and seal.global_position.is_equal_approx(main.gote_piece_stand.position + Vector2(159, -64)))
+	main.layout.apply(true, Vector2(720, 1558))
+	_expect("portrait: moves the resting mark to the checked player's row", seal != null and seal.global_position.is_equal_approx(main.gote_turn_card.position + Vector2(391, 32)) and seal.scale.is_equal_approx(Vector2.ONE * 0.92))
+	main.layout.apply(false, Vector2(1920, 900))
+	_expect("wide: keeps the resting mark with the shifted stand without replaying it", seal != null and seal.visible and not seal.is_playing() and seal.global_position.is_equal_approx(main.gote_piece_stand.position + Vector2(159, -64)) and seal.scale.is_equal_approx(Vector2.ONE * 0.8))
+	main._reset_game(MatchSettings.new())
+	_expect("new game: clears a resting check mark", seal != null and not seal.visible)
 	await _finish_main(main)
 
 	_write_save({"version": 1, "moves": check_moves + [_move(7, 0, 6, 2, PieceState.Type.KNIGHT)], "ending": {}})
@@ -309,6 +324,10 @@ func _check_check_marks() -> void:
 	_expect("resume: does not highlight the checked square once the check is escaped", main.board._check_fill == null)
 	main._undo_last_move()
 	_expect("undo: highlights the checked square when going back to a position in check", main.board._check_fill != null and main.board._check_fill.position == Vector2(280, 0))
+	seal = main.board._check_seal
+	_expect("undo: restores the check mark without replaying it", seal != null and seal.visible and not seal.is_playing())
+	main._undo_last_move()
+	_expect("undo: removes the resting mark when undoing the checking move", seal != null and not seal.visible)
 	await _finish_main(main)
 
 	_write_save({"version": 1, "moves": check_moves.slice(0, 2), "ending": {}})
@@ -317,17 +336,33 @@ func _check_check_marks() -> void:
 	main.engine_worker.stop()
 	_expect("move submission: shows the check mark when giving check", main.board.is_check_seal_playing())
 	main._undo_last_move()
-	_expect("undo: clears the check mark", not main.board.is_check_seal_playing())
+	_expect("undo: clears the check mark", not main.board.is_check_seal_playing() and not main.board._check_seal.visible)
 	await _finish_main(main)
 
 	_write_game(check_moves.slice(0, 2), {"opponent": 1})
 	main = await _start_main()
 	await main._on_move_submitted(main.game_state.get_piece(1, 7), 6, 2, PromotionMode.Type.FORCE_PROMOTE)
 	_expect("move submission: shows the check mark when giving check in a two-player game", main.board.is_check_seal_playing())
+	seal = main.board._check_seal
+	_expect("two-player: puts the mark below the checked player's stand", seal.global_position.is_equal_approx(main.gote_piece_stand.position + Vector2(159, 242)))
 	main.input_controller.handle_tap(Vector2i(7, 0), main.game_state.get_piece(7, 0), true)
 	await create_timer(0.15).timeout
-	_expect("piece selection: clears the check mark without waiting for it to fade", not main.board.is_check_seal_playing())
+	_expect("piece selection: keeps the check mark visible", seal.visible)
 	_expect("piece selection: keeps the checked square highlighted", main.board._check_fill != null and main.board._check_fill.position == Vector2(280, 0))
+	main.layout.apply(true, Vector2(720, 1280))
+	await create_timer(0.90).timeout
+	var checked_at: Vector2 = main.gote_turn_card.position + Vector2(391, 32)
+	_expect("portrait: keeps the mark on the far row after canceling selection and settling", seal.visible and seal.global_position.is_equal_approx(checked_at) and seal.scale.is_equal_approx(Vector2.ONE * 0.92))
+	await main._on_move_submitted(main.game_state.get_piece(7, 0), 6, 2, PromotionMode.Type.FORCE_STAY)
+	_expect("escape: fades on the previous player's row, not the next player's", seal.visible and seal.global_position.is_equal_approx(checked_at) and main.board._check_fill == null)
+	_expect("escape: keeps the notation off the fading mark", not main.last_move_label.visible)
+	await create_timer(0.15).timeout
+	_expect("escape: clears the mark once the knight has taken the checking piece", not seal.visible)
+	_expect("escape: shows the new notation as soon as the mark disappears", main.last_move_label.visible and main.last_move_label.text.contains("4手目"))
+	main._undo_last_move()
+	await main._on_move_submitted(main.game_state.get_piece(7, 0), 6, 2, PromotionMode.Type.FORCE_STAY)
+	main._undo_last_move()
+	_expect("escape: interrupting the fade with undo restores both rows", seal.visible and main.last_move_label.visible and main.last_move_label.text.contains("3手目"))
 	await _finish_main(main)
 
 	_write_save({"version": 1, "moves": check_moves.slice(0, 2), "ending": {}})
@@ -337,11 +372,38 @@ func _check_check_marks() -> void:
 	main._on_search_completed(_move(7, 0, 6, 2, PieceState.Type.KNIGHT))
 	_expect("AI move: hides the thinking status when the piece starts moving", main.gote_turn_card.is_active and not main.gote_turn_card.status_label.visible)
 	await create_timer(0.15).timeout
-	_expect("AI move: clears the check mark when the piece starts moving", not main.board.is_check_seal_playing())
+	_expect("AI move: keeps the mark until the reply lands", main.board._check_seal.visible)
 	var deadline := Time.get_ticks_msec() + 10000
 	while main.is_ai_thinking and Time.get_ticks_msec() < deadline:
 		await process_frame
 	_expect("AI move: shows the your-turn status on the sente turn card after the move", main.sente_turn_card.status_label.visible and main.sente_turn_card.status_label.text == "手番" and not main.gote_turn_card.is_active)
+	await create_timer(0.15).timeout
+	_expect("AI move: clears the mark after escaping check", not main.board._check_seal.visible)
+	await _finish_main(main)
+
+
+func _check_countercheck() -> void:
+	# Gote's rook takes the checking dragon and checks Sente in turn.
+	_write_game([
+		_move(4, 6, 4, 5, PieceState.Type.PAWN),
+		_move(4, 2, 4, 3, PieceState.Type.PAWN),
+		_move(7, 7, 4, 7, PieceState.Type.ROOK),
+		_move(1, 1, 5, 1, PieceState.Type.ROOK),
+		_move(4, 5, 4, 4, PieceState.Type.PAWN),
+		_move(4, 3, 4, 4, PieceState.Type.PAWN),
+		_move(4, 7, 4, 4, PieceState.Type.ROOK),
+		_move(5, 0, 4, 1, PieceState.Type.GOLD),
+		_move(4, 4, 4, 1, PieceState.Type.ROOK, true),
+	], {"opponent": MatchSettings.Opponent.HUMAN})
+	var main := await _start_main()
+	var seal: CheckSeal = main.board._check_seal
+	var far: Vector2 = main.gote_piece_stand.position + Vector2(159, 242)
+	var near: Vector2 = main.sente_piece_stand.position + Vector2(159, -64)
+	_expect("countercheck: gote starts in check", seal.visible and seal.global_position.is_equal_approx(far))
+	await main._on_move_submitted(main.game_state.get_piece(5, 1), 4, 1, PromotionMode.Type.FORCE_STAY)
+	_expect("countercheck: presses the same mark on sente's side", seal.visible and seal.is_playing() and seal.global_position.is_equal_approx(near))
+	main._undo_last_move()
+	_expect("countercheck: undo restores the resting mark on gote's side", seal.visible and not seal.is_playing() and seal.global_position.is_equal_approx(far))
 	await _finish_main(main)
 
 
@@ -356,7 +418,9 @@ func _check_mate_by_move() -> void:
 	await main._on_move_submitted(state, int(last.to_col), int(last.to_row), mode)
 	_expect("move submission: highlights the opponent's checked square when delivering checkmate", main.board._check_fill != null and main.board._check_fill.position == Vector2(350, 490))
 	_expect("move submission: shows the checkmate mark before the result when delivering checkmate", main.board.is_check_seal_playing() and main.board._check_seal._characters == CheckSeal.CHECKMATE_CHARACTERS and not main.common_dialog.visible)
+	_expect("checkmate: appears above the mated sente's near stand", main.board._check_seal.global_position.is_equal_approx(main.sente_piece_stand.position + Vector2(159, -64)))
 	main.layout.apply(true, Vector2(540, 960))
+	_expect("checkmate: follows the mated player's row on rotation", main.board._check_seal.global_position.is_equal_approx(main.sente_turn_card.position + Vector2(391, 32)))
 	await _wait_for_dialog(main)
 	_expect("move submission: shows the checkmate prompt after the mark fades even if the layout changes", main.common_dialog.visible and main.common_dialog.message_label.text.contains("詰まされました") and not main.board.is_check_seal_playing())
 	main.common_dialog._on_yes_pressed()
@@ -378,6 +442,7 @@ func _check_ai_mated() -> void:
 	var saved_during_mark := _read_save()
 	_expect("save: saves the mating move without a game ending while the checkmate mark is shown", saved_during_mark.get("moves", []).size() == 30 and saved_during_mark.get("ending", {"x": 1}).is_empty())
 	_expect("move submission: disables every button while the checkmate mark is shown", main.is_presenting_ending and main.undo_button.disabled and main.hint_button.disabled and main.resign_button.disabled and main.new_game_button.disabled)
+	_expect("checkmate: appears below the mated AI's far stand when flipped", main.board._check_seal.global_position.is_equal_approx(main.sente_piece_stand.position + Vector2(159, 242)))
 	main._unhandled_input(_click_on(main, Vector2i(5, 7)))
 	_expect("move submission: ignores board taps while the checkmate mark is shown", main.input_controller.holding_state() == null and main.board.is_check_seal_playing())
 	_expect("move submission: hides the thinking status of the mated AI while the checkmate mark is shown", main.sente_turn_card.is_active and not main.sente_turn_card.status_label.visible)

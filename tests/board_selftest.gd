@@ -243,19 +243,25 @@ func _check_check_seal() -> void:
 	_expect("check mark: uses a translucent vermilion color", CheckSeal.COLOR == Color("b8322aeb"))
 	board.play_check_seal()
 	var seal: CheckSeal = board._check_seal
-	_expect("check mark: measures 170px and tilts by -6 degrees", CheckSeal.SIZE == 170.0 and is_equal_approx(seal.rotation, deg_to_rad(-6.0)))
-	_expect("check mark: is placed at the board center", seal.position == Vector2(315, 315))
-	_expect("check mark: draws in front of the selection frame", seal.z_index == 20)
+	_expect("check mark: measures 104x54 and tilts by -6 degrees", CheckSeal.SIZE == Vector2(104, 54) and is_equal_approx(seal.rotation, deg_to_rad(-6.0)))
+	_expect("check mark: stays off the playing surface", not board.surface_rect().has_point(seal.global_position))
+	board.fit(Vector2(422, 41), 78)
+	board.set_seal_center(Vector2(1378, 467))
+	_expect("check mark: stays anchored when the grid is scaled", seal.global_position.is_equal_approx(Vector2(1378, 467)))
+	_expect("check mark: draws in front of the selection frame", seal.z_index > 12 and seal.z_index < 20)
 	_expect("check mark: appears from 1.25x scale", seal.visible and seal.scale == Vector2.ONE * CheckSeal.START_SCALE)
-	_expect("check mark: appears in 0.15 s, holds for 0.5 s and fades out in 0.2 s", CheckSeal.PRESS_SEC == 0.15 and CheckSeal.HOLD_SEC == 0.5 and CheckSeal.FADE_SEC == 0.2)
-	await create_timer(0.4).timeout
+	await create_timer(0.3).timeout
+	_expect("check mark: holds at full size after the initial press", seal.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(seal.modulate.a, 1.0))
 	board.play_check_seal()
 	_expect("check mark: returns to 1.25x scale when replayed while shown", seal.visible and seal.scale == Vector2.ONE * 1.25)
-	await create_timer(0.6).timeout
-	_expect("check mark: restarts from the beginning when replayed while shown", board.is_check_seal_playing() and seal.visible)
-	await create_timer(0.5).timeout
-	_expect("check mark: disappears after about 0.85 s", not board.is_check_seal_playing() and not seal.visible)
+	await create_timer(1.0).timeout
+	_expect("check mark: stays visible at rest without a running tween", seal.visible and not board.is_check_seal_playing() and is_equal_approx(seal.modulate.a, 1.0))
+	_expect("check mark: settles at 80% size and a gentler tilt", seal.scale.is_equal_approx(Vector2.ONE * 0.8) and is_equal_approx(seal.rotation_degrees, -4.0))
+	board.dismiss_check_seal()
+	await create_timer(0.15).timeout
+	_expect("check mark: can fade away from the resting state", not seal.visible)
 	board.play_check_seal()
+	_expect("check mark: restores the initial tilt on the next check", is_equal_approx(seal.rotation_degrees, -6.0))
 	board.cancel_check_seal()
 	_expect("check mark: disappears immediately when canceled", not board.is_check_seal_playing() and not seal.visible)
 	board.play_check_seal()
@@ -265,6 +271,11 @@ func _check_check_seal() -> void:
 	_expect("check mark: disappears about 0.08 s after being dismissed", not board.is_check_seal_playing() and not seal.visible)
 	board.dismiss_check_seal()
 	_expect("check mark: stays hidden when dismissed while hidden", not board.is_check_seal_playing() and not seal.visible)
+	board.play_check_seal()
+	board.dismiss_check_seal()
+	board.play_check_seal()
+	await create_timer(0.20).timeout
+	_expect("check mark: an interrupted fade cannot hide the next check", seal.visible and is_equal_approx(seal.modulate.a, 1.0))
 	board.queue_free()
 
 

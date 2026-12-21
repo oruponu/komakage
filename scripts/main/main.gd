@@ -244,10 +244,11 @@ func _set_up_game(moves: Array, new_settings: MatchSettings) -> bool:
 
 	board_view.rebuild()
 	_update_last_move_highlight()
-	_update_check_highlight()
+	var position_info := _inspect_position()
+	_restore_check_display(position_info)
 	_update_turn_display()
 
-	if _is_checkmated():
+	if position_info["in_check"] and not position_info["has_legal_move"]:
 		if _is_ai_turn():
 			_end_game.call_deferred(GameEnding.Type.CHECKMATE, game_state.is_gote_turn())
 		else:
@@ -378,7 +379,7 @@ func _finish_turn(record: MoveRecord) -> void:
 	_save_game()
 	_update_button_states()
 	_update_last_move_highlight()
-	_update_check_highlight()
+	_update_check_highlight(_inspect_position()["in_check"])
 	_update_turn_display(true)
 
 	var prev_record: MoveRecord = game_state.move_history[-2] if game_state.move_history.size() >= 2 else null
@@ -405,6 +406,8 @@ func _finish_turn(record: MoveRecord) -> void:
 		GameReferee.Outcome.CHECK:
 			board.play_check_seal()
 			audio_stream_player.play_check()
+		GameReferee.Outcome.CONTINUE:
+			_dismiss_check_seal()
 
 	if is_game_active and _is_ai_turn():
 		_play_ai_turn()
@@ -420,11 +423,6 @@ func _ask_checkmate() -> void:
 		await _end_game(GameEnding.Type.CHECKMATE, is_gote_turn)
 	else:
 		_undo_to_player_turn()
-
-
-func _is_checkmated() -> bool:
-	var position := _shogi_engine.inspect_position(sfen_serializer.to_sfen())
-	return position["in_check"] and not position["has_legal_move"]
 
 
 func _decide_promotion(state: PieceState) -> bool:
@@ -490,7 +488,6 @@ func _on_search_completed(move: Dictionary) -> void:
 		_update_button_states()
 		return
 
-	board.dismiss_check_seal()
 	_turn_card_of(game_state.is_gote_turn()).hide_status()
 	var mode: PromotionMode.Type = PromotionMode.Type.FORCE_PROMOTE if move.is_promotion else PromotionMode.Type.FORCE_STAY
 	var record: MoveRecord = await move_executor.execute(state, move.to_col, move.to_row, mode)
@@ -567,11 +564,10 @@ func _undo_last_move() -> void:
 	is_game_active = true
 	_ending = {}
 	_update_last_move_highlight()
-	_update_check_highlight()
+	_restore_check_display(_inspect_position())
 	_update_turn_display()
 	_update_button_states()
 	move_history_panel.remove_last_move()
-	board.cancel_check_seal()
 
 	if game_state.move_count <= 0:
 		engine_worker.stop()
@@ -589,12 +585,33 @@ func _update_last_move_highlight() -> void:
 		board.update_last_move_highlight(last_record.to_col, last_record.to_row)
 
 
-func _update_check_highlight() -> void:
-	var in_check: bool = _shogi_engine.inspect_position(sfen_serializer.to_sfen())["in_check"]
+func _inspect_position() -> Dictionary:
+	return _shogi_engine.inspect_position(sfen_serializer.to_sfen())
+
+
+func _restore_check_display(position_info: Dictionary) -> void:
+	_update_check_highlight(position_info["in_check"])
+	if position_info["in_check"] and position_info["has_legal_move"]:
+		board.show_resting_check_seal()
+	else:
+		board.cancel_check_seal()
+
+
+func _dismiss_check_seal() -> void:
+	if not board.is_check_seal_visible():
+		return
+	# In portrait, the move notation takes over the same row as the fading seal.
+	last_move_label.hide()
+	await board.dismiss_check_seal()
+	last_move_label.show()
+
+
+func _update_check_highlight(in_check: bool) -> void:
 	var king := game_state.find_king(game_state.is_gote_turn()) if in_check else null
 	if king == null:
 		board.clear_check_highlight()
 	else:
+		layout.set_checked_side(king.is_gote)
 		board.show_check_highlight(king.current_col, king.current_row)
 
 

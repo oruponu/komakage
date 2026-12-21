@@ -12,6 +12,7 @@ const LANDSCAPE_SIZE = Vector2(1600, 900)
 const PORTRAIT_SIZE = Vector2(720, 1280)
 const PORTRAIT_BUTTON_HEIGHT = 100.0
 const OVERLAY_Z_INDEX = 20
+const LANDSCAPE_SEAL_GAP = 64.0
 
 
 var is_portrait_layout := false
@@ -22,6 +23,7 @@ var _overlay := Overlay.NONE
 var _last_window_size := Vector2i.ZERO
 var _last_visible_size := Vector2.ZERO
 var _landscape: Dictionary = {}
+var _seal_card: TurnCard
 
 
 func _init(screen: Node2D) -> void:
@@ -89,6 +91,7 @@ func apply(portrait: bool, visible_size: Vector2) -> void:
 	else:
 		_apply_landscape()
 
+	_place_check_seal()
 	_update_overlay()
 	if changed:
 		_scroll_history_to_latest()
@@ -249,6 +252,25 @@ func update_turn() -> void:
 	active.size.x = 658
 	inactive.size.x = 330
 	_place(_screen.last_move_panel, inactive.position + Vector2(340, 0), Vector2(318, 64))
+
+
+func set_checked_side(is_gote: bool) -> void:
+	# Keep the seal on the checked player's side while it fades after the turn changes.
+	_seal_card = _screen.gote_turn_card if is_gote else _screen.sente_turn_card
+	_place_check_seal()
+
+
+func _place_check_seal() -> void:
+	if _seal_card == null:
+		return
+	if is_portrait_layout:
+		_screen.board.set_seal_center(_seal_card.position + Vector2(391, 32), true)
+		return
+
+	var far := _seal_card == _far_card()
+	var stand := _far_stand() if far else _near_stand()
+	var y := PieceStand.DESK_SIZE.y + LANDSCAPE_SEAL_GAP if far else -LANDSCAPE_SEAL_GAP
+	_screen.board.set_seal_center(stand.position + Vector2(PieceStand.DESK_SIZE.x / 2.0, y))
 
 
 func _apply_landscape() -> void:

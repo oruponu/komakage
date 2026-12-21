@@ -62,6 +62,12 @@ func fit(top_left: Vector2, cell_width: float) -> void:
 	queue_redraw()
 
 
+func set_seal_center(seal_center: Vector2, portrait: bool = false) -> void:
+	var seal := _seal()
+	seal.position = to_local(seal_center)
+	seal.set_portrait(portrait)
+
+
 func surface_rect() -> Rect2:
 	return Rect2(position - Vector2.ONE * MARGIN, Vector2.ONE * (GRID_WIDTH * scale.x + MARGIN * 2))
 
@@ -337,20 +343,29 @@ func play_check_seal() -> void:
 	_seal().play()
 
 
+func show_resting_check_seal() -> void:
+	_seal().show_resting_check()
+
+
 func play_checkmate_seal() -> void:
 	var seal := _seal()
-	seal.play(CheckSeal.CHECKMATE_CHARACTERS)
+	seal.play_checkmate()
 	await seal.finished
 
 
 func dismiss_check_seal() -> void:
-	if _check_seal != null:
+	if is_check_seal_visible():
 		_check_seal.dismiss()
+		await _check_seal.hidden
 
 
 func cancel_check_seal() -> void:
 	if _check_seal != null:
 		_check_seal.cancel()
+
+
+func is_check_seal_visible() -> bool:
+	return _check_seal != null and _check_seal.visible
 
 
 func is_check_seal_playing() -> bool:
@@ -360,8 +375,8 @@ func is_check_seal_playing() -> bool:
 func _seal() -> CheckSeal:
 	if _check_seal == null:
 		_check_seal = CheckSeal.new()
-		_check_seal.position = Vector2(GameConfig.BOARD_COLS, GameConfig.BOARD_ROWS) * GameConfig.GRID_SIZE / 2.0
-		_check_seal.z_index = 20
+		_check_seal.position = Vector2(GRID_WIDTH / 2.0, -70.0)
+		_check_seal.z_index = 15
 		add_child(_check_seal)
 	return _check_seal
 
