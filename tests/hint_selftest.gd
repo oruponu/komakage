@@ -26,6 +26,7 @@ func _initialize() -> void:
 	_check_mated()
 	_check_invalid_count()
 	_check_arrow_lifecycle()
+	_check_arrow_style()
 	await _check_arrow_source()
 	await _check_arrow_reuse()
 	await _check_filter()
@@ -257,7 +258,7 @@ func _check_arrow_lifecycle() -> void:
 	var from := Vector2(35, 35)
 	var to := Vector2(35, 315)
 	var body := HintArrow.body_points(from, to, 12.0)
-	var rim: PackedVector2Array = Geometry2D.offset_polygon(body, HintArrow.RIM_WIDTH / 2.0, Geometry2D.JOIN_ROUND)[0]
+	var rim: PackedVector2Array = Geometry2D.offset_polygon(body, HintArrow.RIM_OFFSET, Geometry2D.JOIN_ROUND)[0]
 	rim.append(rim[0])
 	var hidden := HintArrow.reveal_mask(from, to, 0.0)
 	_expect("hint arrow reveal: shows neither the body nor the rim at 0",
@@ -277,6 +278,34 @@ func _check_arrow_lifecycle() -> void:
 	var fresh := HintArrow.new()
 	_expect("hint arrow reveal: draws the whole arrow by default", fresh.progress == 1.0)
 	fresh.free()
+
+
+func _check_arrow_style() -> void:
+	var arrow := HintArrow.new()
+	var from := Vector2(35, 105)
+	var to := Vector2(35, 35)
+	var previous_alpha := INF
+	for rank in range(1, 4):
+		arrow.setup(from, to, rank)
+		var width := HintArrow.WIDTHS[rank - 1]
+		var body := HintArrow.body_points(from, to, width)
+		var label := "hint arrow rank %d: " % rank
+		var colors := arrow._body_colors(body, body[0].lerp(body[6], 0.5), body[3])
+		var ink := WaTheme.SHU if rank == 1 else WaTheme.SUMI
+		_expect(label + "uses vermilion for the first choice and ink for the others", Color(colors[3], 1.0).is_equal_approx(ink))
+		_expect(label + "keeps lower ranks lighter", colors[3].a < previous_alpha)
+		previous_alpha = colors[3].a
+		_expect(label + "fades towards the piece", colors[0].a < colors[1].a and colors[1].a < colors[3].a)
+		_expect(label + "tapers towards the piece", body[0].distance_to(body[6]) < body[1].distance_to(body[5]))
+		_expect(label + "sweeps both wings back from the neck", body[2].y > body[1].y and body[4].y > body[5].y)
+
+		var connected := true
+		for step in range(1, 20):
+			var mask := HintArrow.reveal_mask(from, to, step / 20.0)
+			if Geometry2D.intersect_polygons(body, mask).size() > 1:
+				connected = false
+		_expect(label + "reveals the head as one connected shape", connected)
+	arrow.free()
 
 
 func _frames(count: int) -> void:
