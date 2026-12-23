@@ -671,21 +671,32 @@ func _check_sennichite_each_mode() -> void:
 	]
 	var paused := true
 	var saved_before_result := true
+	var beside_last_mover := true
 	for c: Array in cases:
 		_write_game(c[1], c[2])
 		var main := await _start_main()
 		var from: Vector2i = c[3]
 		var to: Vector2i = c[4]
+		main.layout.apply(true, Vector2(720, 1280))
 		await main._on_move_submitted(main.game_state.get_piece(from.x, from.y), to.x, to.y, PromotionMode.Type.FORCE_STAY)
 		paused = paused and not main.common_dialog.visible and main.is_presenting_ending and not main._turn_card_of(main.game_state.is_gote_turn()).status_label.visible
 		saved_before_result = saved_before_result and _read_save().get("ending", {}).get("type") == GameEnding.Type.SENNICHITE
 		await _wait_for_dialog(main)
 		_expect(c[0], main._ending.get("type") == GameEnding.Type.SENNICHITE)
+		var last_mover: TurnCard = main._turn_card_of(not main.game_state.is_gote_turn())
+		beside_last_mover = beside_last_mover and _is_last_move_beside(main, last_mover)
+		main.layout.apply(true, Vector2(720, 1400))
+		beside_last_mover = beside_last_mover and _is_last_move_beside(main, last_mover)
 		main.common_dialog._on_yes_pressed()
 		await process_frame
 		await _finish_main(main)
 	_expect("game end: pauses before showing the sennichite result with the status line hidden", paused)
 	_expect("save: saves the sennichite ending before the pause", saved_before_result)
+	_expect("game end: keeps the sennichite text beside the player who completed the repetition", beside_last_mover)
+
+
+func _is_last_move_beside(main: Node2D, card: TurnCard) -> bool:
+	return main.last_move_panel.position.is_equal_approx(card.position + Vector2(340, 0)) and not main.last_move_panel.get_rect().intersects(card.get_rect())
 
 
 func _check_restore_unflips() -> void:

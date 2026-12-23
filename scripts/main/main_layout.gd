@@ -24,10 +24,12 @@ var _last_window_size := Vector2i.ZERO
 var _last_visible_size := Vector2.ZERO
 var _landscape: Dictionary = {}
 var _seal_card: TurnCard
+var _last_move_card: TurnCard
 
 
 func _init(screen: Node2D) -> void:
 	_screen = screen
+	_last_move_card = screen.gote_turn_card
 	_landscape = {
 		"board": screen.board.surface_rect().position,
 		"cell_width": screen.board.scale.x * GameConfig.GRID_SIZE,
@@ -238,7 +240,7 @@ func _apply_portrait(visible_size: Vector2) -> void:
 	_place(_far_card(), Vector2(left + 31, far_y - 32), Vector2(658, 64))
 	_place(_near_card(), Vector2(left + 31, near_y - 32), Vector2(658, 64))
 	_place(_screen.win_rate_bar, Vector2(left + 37, near_y + 39 + roundf(extra * 0.13)), Vector2(646, 48))
-	update_turn()
+	_place_last_move_panel()
 
 	var height := PORTRAIT_BUTTON_HEIGHT + minf(roundf(extra * 0.06), 16.0)
 	var tools_y := visible_size.y - height - 19 - roundf(extra * 0.125)
@@ -246,14 +248,16 @@ func _apply_portrait(visible_size: Vector2) -> void:
 	_place(_screen.actions, Vector2(left + 284, tools_y - 216), Vector2(422, 196))
 
 
-func update_turn() -> void:
-	if not is_portrait_layout:
-		return
-	var active := _far_card() if _far_card().is_active else _near_card()
-	var inactive := _near_card() if _far_card().is_active else _far_card()
-	active.size.x = 658
-	inactive.size.x = 330
-	_place(_screen.last_move_panel, inactive.position + Vector2(340, 0), Vector2(318, 64))
+func set_last_move_side(is_gote: bool) -> void:
+	_last_move_card = _screen.gote_turn_card if is_gote else _screen.sente_turn_card
+	if is_portrait_layout:
+		_place_last_move_panel()
+
+
+func _place_last_move_panel() -> void:
+	for card: TurnCard in [_screen.sente_turn_card, _screen.gote_turn_card]:
+		card.size.x = 330 if card == _last_move_card else 658
+	_place(_screen.last_move_panel, _last_move_card.position + Vector2(340, 0), Vector2(318, 64))
 
 
 func set_checked_side(is_gote: bool) -> void:

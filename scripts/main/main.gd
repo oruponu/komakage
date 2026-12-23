@@ -687,7 +687,7 @@ func _update_turn_display(animated: bool = false) -> void:
 	var is_gote_turn := game_state.is_gote_turn()
 	sente_turn_card.set_active(is_game_active and not is_gote_turn, animated)
 	gote_turn_card.set_active(is_game_active and is_gote_turn, animated)
-	layout.update_turn()
+	layout.set_last_move_side(not is_gote_turn)
 
 
 func _turn_card_of(is_gote: bool) -> TurnCard:
