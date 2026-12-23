@@ -156,8 +156,13 @@ func _on_menu_button_pressed() -> void:
 
 
 func _on_history_backdrop_gui_input(event: InputEvent) -> void:
+	# The emulated click precedes the touch, which would then reach the buttons below.
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	var touch := event as InputEventScreenTouch
 	var mouse_button := event as InputEventMouseButton
-	if mouse_button != null and mouse_button.pressed and mouse_button.button_index == MOUSE_BUTTON_LEFT:
+	var is_left_click := mouse_button != null and mouse_button.pressed and mouse_button.button_index == MOUSE_BUTTON_LEFT
+	if is_left_click or (touch != null and touch.pressed):
 		history_backdrop.accept_event()
 		layout.close_overlay()
 

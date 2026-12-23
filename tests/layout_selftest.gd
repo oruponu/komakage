@@ -26,6 +26,7 @@ func _initialize() -> void:
 	_check_menu(main)
 	_check_portrait_visibility(main)
 	_check_history(main)
+	await _check_overlay_touch(main)
 	await _check_history_scroll(main)
 	_check_wide(main, snapshot)
 	_check_flipped_layout(main, snapshot)
@@ -188,6 +189,41 @@ func _check_history(main: Node2D) -> void:
 	main.layout.apply(false, Vector2(1600, 900))
 	main.layout.apply(true, Vector2(720, 1280))
 	_expect("move history: closes when the orientation changes", not main.layout.is_history_open() and not main.history_backdrop.visible)
+
+
+func _check_overlay_touch(main: Node2D) -> void:
+	var pressed: Array[Button] = []
+	var buttons: Array[Node] = main.button_container.get_children()
+	for button: Button in buttons:
+		button.pressed.connect(func() -> void: pressed.append(button))
+	var overlays := {
+		"move history": main.layout.set_history_open,
+		"menu": main.layout.set_menu_open,
+	}
+	for subject: String in overlays:
+		for button: Button in buttons:
+			overlays[subject].call(true)
+			button.disabled = false
+			pressed.clear()
+			await _touch(button.get_global_rect().get_center())
+			_expect("%s: closes when %s below the backdrop is touched" % [subject, button.name], not main.layout.is_history_open() and not main.layout.is_menu_open())
+			_expect("%s: does not press %s below the backdrop when touched" % [subject, button.name], pressed.is_empty())
+			main.layout.close_overlay()
+	main.history_button.disabled = false
+	pressed.clear()
+	await _touch(main.history_button.get_global_rect().get_center())
+	_expect("move history: opens when the move history button is touched", pressed == [main.history_button] and main.layout.is_history_open())
+	main.layout.close_overlay()
+	main._update_button_states()
+
+
+func _touch(position: Vector2) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventScreenTouch.new()
+		event.position = root.get_final_transform() * position
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await _wait_frames(2)
 
 
 func _check_history_scroll(main: Node2D) -> void:
