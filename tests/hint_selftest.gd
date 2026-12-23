@@ -108,12 +108,15 @@ func _check_arrow_reuse() -> void:
 	var arrow_a: HintArrow = board._hint_arrows.filter(func(x: HintArrow) -> bool: return x.key == ["a"])[0]
 	var arrow_b: HintArrow = board._hint_arrows.filter(func(x: HintArrow) -> bool: return x.key == ["b"])[0]
 	await create_timer(0.3).timeout
+	var pulse := arrow_a._pulse
+	_expect("hint pulse: only the first choice brightens", arrow_a.self_modulate.r > 1.0 and arrow_b.self_modulate == Color.WHITE)
 	var draws := [0]
 	arrow_a.draw.connect(func() -> void: draws[0] += 1)
 
 	board.show_hint_arrows(_entries([a, b]))
 	await _frames(2)
 	_expect("hint arrow: reuses the arrow of the same key", board._hint_arrows.has(arrow_a) and board._hint_arrows.has(arrow_b) and board._hint_arrows.size() == 2)
+	_expect("hint pulse: keeps the same loop when refreshing the first choice", arrow_a._pulse == pulse)
 	_expect("hint arrow: does not redraw a reused arrow whose values stay the same", draws[0] == 0)
 
 	var a2 := a.duplicate()
@@ -124,6 +127,8 @@ func _check_arrow_reuse() -> void:
 	await _frames(2)
 	_expect("hint arrow: switches the rank of a reused arrow", arrow_a.rank == 2 and arrow_b.rank == 1 and draws[0] > 0)
 	_expect("hint arrow: reorders reused arrows to draw rank 1 on top", arrow_b.get_index() > arrow_a.get_index())
+	_expect("hint pulse: restores the previous tint and follows the new first choice",
+			not pulse.is_valid() and arrow_a.self_modulate == Color.WHITE and arrow_b._pulse != null)
 
 	var a3 := a2.duplicate()
 	a3.to = Vector2(35, 245)
@@ -170,6 +175,7 @@ func _check_arrow_reuse() -> void:
 	board.show_hint_arrows(_entries([a, b, c]))
 	var added: HintArrow = board._hint_arrows.filter(func(x: HintArrow) -> bool: return x.key == ["c"])[0]
 	_expect("hint arrow grow: grows only the arrow of a new key", added.progress == 0.0 and growing.progress == 1.0)
+	_expect("hint pulse: leaves the third choice still", added._pulse == null and added.self_modulate == Color.WHITE)
 	board.show_hint_arrows(_entries([]))
 	await _frames(2)
 	_expect("hint arrow grow: removes an arrow while it grows", board._hint_arrows.is_empty() and not is_instance_valid(added))

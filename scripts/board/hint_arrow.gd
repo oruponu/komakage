@@ -15,6 +15,8 @@ const TIP_GAP = 12.0
 const HEAD_LENGTH_RATIO = 2.4
 const HEAD_HALF_WIDTH_RATIO = 1.6
 const GROW_SEC = 0.18
+const PULSE_SEC = 3.6
+const PULSE_TINT = Color(1.28, 1.23, 1.3)
 
 
 var rank: int = 1
@@ -26,6 +28,7 @@ var progress: float = 1.0:
 var source := Callable()
 var _from := Vector2.ZERO
 var _to := Vector2.ZERO
+var _pulse: Tween
 
 
 func _init() -> void:
@@ -34,6 +37,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	set_process(source.is_valid())
+	_update_pulse()
 
 
 func _process(_delta: float) -> void:
@@ -52,7 +56,23 @@ func setup(from: Vector2, to: Vector2, arrow_rank: int, from_source: Callable = 
 	source = from_source
 	set_process(source.is_valid())
 	if is_changed:
+		_update_pulse()
 		queue_redraw()
+
+
+func _update_pulse() -> void:
+	if rank != 1:
+		if _pulse != null:
+			_pulse.kill()
+			_pulse = null
+			self_modulate = Color.WHITE
+		return
+	if _pulse != null or not is_node_ready():
+		return
+
+	_pulse = create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_pulse.tween_property(self, "self_modulate", PULSE_TINT, PULSE_SEC / 2.0)
+	_pulse.tween_property(self, "self_modulate", Color.WHITE, PULSE_SEC / 2.0)
 
 
 func grow() -> void:
