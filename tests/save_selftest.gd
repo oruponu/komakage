@@ -38,6 +38,7 @@ func _initialize() -> void:
 	await _check_human_mated()
 	await _check_resign_winners()
 	await _check_sennichite_each_mode()
+	await _check_ending_text_side()
 	await _check_restore_unflips()
 	await _check_new_game_unflips()
 	await _check_new_game_ai_second()
@@ -423,9 +424,12 @@ func _check_mate_by_move() -> void:
 	_expect("checkmate: follows the mated player's row on rotation", main.board._check_seal.global_position.is_equal_approx(main.sente_turn_card.position + Vector2(391, 32)))
 	await _wait_for_dialog(main)
 	_expect("move submission: shows the checkmate prompt after the mark fades even if the layout changes", main.common_dialog.visible and main.common_dialog.message_label.text.contains("詰まされました") and not main.board.is_check_seal_playing())
+	main.layout.apply(false, Vector2(1600, 900))
 	main.common_dialog._on_yes_pressed()
 	await process_frame
 	_expect("game end: records a checkmate when the mated human resigns against the AI", main._ending.get("type") == GameEnding.Type.CHECKMATE)
+	main.layout.apply(true, Vector2(720, 1280))
+	_expect("game end: shows the checkmate text beside the mated human after rotating to portrait", _is_last_move_beside(main, main.sente_turn_card))
 	main.common_dialog._on_yes_pressed()
 	await process_frame
 	await _finish_main(main)
@@ -446,10 +450,13 @@ func _check_ai_mated() -> void:
 	main._unhandled_input(_click_on(main, Vector2i(5, 7)))
 	_expect("move submission: ignores board taps while the checkmate mark is shown", main.input_controller.holding_state() == null and main.board.is_check_seal_playing())
 	_expect("move submission: hides the thinking status of the mated AI while the checkmate mark is shown", main.sente_turn_card.is_active and not main.sente_turn_card.status_label.visible)
+	main.layout.apply(true, Vector2(720, 1280))
+	_expect("checkmate: keeps the last move beside the mating side while the mark is shown", main.last_move_label.text.contains("30手目") and _is_last_move_beside(main, main.gote_turn_card))
 	await _wait_for_dialog(main)
 	_expect("game end: shows the checkmate result without a prompt when the AI is mated", main.common_dialog.message_label.text == "30手目 △４九龍で詰み\nあなたの勝ち")
 	_expect("game end: records a checkmate as a gote win when the AI is mated", main._ending.get("type") == GameEnding.Type.CHECKMATE and main._ending.get("is_sente_win") == false)
 	_expect("game end: shows the checkmate row in the move history when the AI is mated", main.move_history_panel.last_entry_text() == "詰み")
+	_expect("game end: shows the checkmate text beside the mated AI when flipped", _is_last_move_beside(main, main.sente_turn_card))
 	main.common_dialog._on_yes_pressed()
 	await process_frame
 	main._on_undo_button_pressed()
@@ -693,6 +700,32 @@ func _check_sennichite_each_mode() -> void:
 	_expect("game end: pauses before showing the sennichite result with the status line hidden", paused)
 	_expect("save: saves the sennichite ending before the pause", saved_before_result)
 	_expect("game end: keeps the sennichite text beside the player who completed the repetition", beside_last_mover)
+
+
+func _check_ending_text_side() -> void:
+	var cases := [
+		["checkmate text beside the mated gote", GameEnding.Type.CHECKMATE, true, true],
+		["checkmate text beside the mated sente", GameEnding.Type.CHECKMATE, false, false],
+		["resignation text beside gote when gote resigns", GameEnding.Type.RESIGNATION, true, true],
+		["resignation text beside sente when sente resigns", GameEnding.Type.RESIGNATION, false, false],
+		["perpetual check text beside the winning sente", GameEnding.Type.PERPETUAL_CHECK, true, false],
+		["perpetual check text beside the winning gote", GameEnding.Type.PERPETUAL_CHECK, false, true],
+		["sennichite text beside the last mover", GameEnding.Type.SENNICHITE, false, false],
+	]
+	for c: Array in cases:
+		_write_game([_sente_pawn()], {"opponent": 1})
+		var main := await _start_main()
+		main.layout.apply(true, Vector2(720, 1280))
+		main._end_game(c[1], c[2])
+		var card: TurnCard = main._turn_card_of(c[3])
+		_expect("game end: shows the %s" % c[0], _is_last_move_beside(main, card))
+		main.layout.apply(true, Vector2(720, 1400))
+		_expect("game end: keeps the %s after resizing" % c[0], _is_last_move_beside(main, card))
+		main.common_dialog._on_yes_pressed()
+		await process_frame
+		main._on_undo_button_pressed()
+		_expect("undo: returns the last-move panel to the inactive side from the %s" % c[0], _is_last_move_beside(main, main.gote_turn_card))
+		await _finish_main(main)
 
 
 func _is_last_move_beside(main: Node2D, card: TurnCard) -> bool:

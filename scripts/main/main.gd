@@ -511,6 +511,11 @@ func _end_game(ending: GameEnding.Type, is_sente_win: bool, pauses_before_result
 	board.cancel_check_seal()
 	sente_turn_card.set_active(false)
 	gote_turn_card.set_active(false)
+	match ending:
+		GameEnding.Type.CHECKMATE, GameEnding.Type.RESIGNATION:
+			layout.set_last_move_side(is_sente_win)
+		GameEnding.Type.PERPETUAL_CHECK:
+			layout.set_last_move_side(not is_sente_win)
 	if pauses_before_result:
 		await _pause_before_result()
 	var last_move_text := ""
