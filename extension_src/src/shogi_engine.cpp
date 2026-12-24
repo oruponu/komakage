@@ -204,14 +204,14 @@ Dictionary ShogiEngine::search_best_move() {
 Array ShogiEngine::search_top_moves(int count) {
 	// 定跡を参照
 	if (use_book_) {
-		uint64_t hash = current_state_.get_zobrist_hash();
-		const std::vector<Move> book_moves = book_.find(hash, count);
+		const std::vector<BookMove> book_moves = book_.find(current_state_, count);
 		if (!book_moves.empty()) {
-			UtilityFunctions::print("Using Book Move. Hash: ", String::num_uint64(hash));
+			UtilityFunctions::print("Using Book Move. Hash: ", String::num_uint64(current_state_.get_zobrist_hash()));
 
 			Array result;
-			for (const Move &move : book_moves) {
-				result.append(make_scored_move_dictionary(move, 0, 0.5));
+			for (const BookMove &entry : book_moves) {
+				result.append(make_scored_move_dictionary(
+						entry.move, entry.score, AIPlayer::calculate_win_probability(entry.score)));
 			}
 			return result;
 		}

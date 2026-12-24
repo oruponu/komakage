@@ -42,6 +42,7 @@ func _initialize() -> void:
 	await _check_weak_search()
 	await _check_progress()
 	_check_book_move_capacity()
+	_check_book_win_rate()
 	await _check_book_final()
 	await _check_switch()
 	await _check_search_during_analysis()
@@ -147,6 +148,18 @@ func _check_choose_move() -> void:
 		picked[AiLevel.choose_move(book, 0.10, rng).id] = true
 	_expect("choose_move: treats all moves with the same win rate as candidates", picked.size() == 3)
 
+	var unsorted := [{"id": 0, "win_rate": 0.60}, {"id": 1, "win_rate": 0.45}, {"id": 2, "win_rate": 0.55}]
+	picked = {}
+	for i in 200:
+		picked[AiLevel.choose_move(unsorted, 0.10, rng).id] = true
+	_expect("choose_move: skips only the move outside the margin when moves are not sorted", picked.size() == 2 and picked.has(0) and picked.has(2))
+
+	var higher := [{"id": 0, "win_rate": 0.50}, {"id": 1, "win_rate": 0.65}, {"id": 2, "win_rate": 0.30}]
+	picked = {}
+	for i in 200:
+		picked[AiLevel.choose_move(higher, 0.10, rng).id] = true
+	_expect("choose_move: keeps a move with a higher win rate than the first", picked.size() == 2 and picked.has(0) and picked.has(1))
+
 
 func _check_level_from_saved() -> void:
 	_expect("from_saved: maps 2 to weak level", AiLevel.from_saved(2.0) == AiLevel.Level.WEAK)
@@ -236,7 +249,16 @@ func _check_book_move_capacity() -> void:
 	var magic := file.get_buffer(4).get_string_from_ascii()
 	file.seek(8)
 	var capacity := file.get_32()
-	_expect("book: holds enough moves for every caller that uses it", magic == "RYBK" and capacity >= needed)
+	_expect("book: holds enough moves for every caller that uses it", magic == "KMBK" and capacity >= needed)
+
+
+func _check_book_win_rate() -> void:
+	var engine := ShogiEngine.new()
+	engine.update_state_from_sfen(START_SFEN)
+	var moves: Array = engine.search_top_moves(3)
+	_expect("book: win_rate follows from the score", not moves.is_empty() and moves.all(
+			func(move: Dictionary) -> bool: return is_equal_approx(move.win_rate, 1.0 / (1.0 + exp(-move.score / 600.0)))))
+	_expect("book: moves carry a score", moves.any(func(move: Dictionary) -> bool: return move.score != 0))
 
 
 func _check_book_final() -> void:

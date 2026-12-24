@@ -37,6 +37,8 @@ public:
 	static constexpr int MATE_BOUND = MATE_SCORE - 10000;
 	static constexpr int INFINITE_SCORE = 99999999;
 
+	[[nodiscard]] static double calculate_win_probability(int score);
+
 private:
 	static constexpr uint64_t TIME_LIMIT_USEC = 1000000; // 1秒
 	static constexpr size_t TT_BYTES = size_t{ 32 } << 20;
@@ -125,7 +127,6 @@ private:
 	void generate_check_moves(BoardState &board, Shogi::MoveList &move_list);
 	[[nodiscard]] int quiescence_search(BoardState &board, int alpha, int beta, int ply, uint64_t end_time,
 			bool &timeout, uint64_t &node_count, int qs_ply = 0);
-	[[nodiscard]] double calculate_win_probability(int score);
 
 	[[nodiscard]] bool should_stop(uint64_t end_time) const;
 	[[nodiscard]] bool time_check_stops(uint64_t end_time);

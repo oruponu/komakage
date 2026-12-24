@@ -214,6 +214,13 @@ func _check_filter() -> void:
 	_expect("hint filter: drops low win-rate moves and keeps 1", main._hint_moves.size() == 1)
 	_expect("hint filter: enables the hint button with a single move", not main.hint_button.disabled)
 
+	var win_rates := func() -> Array: return main._hint_moves.map(func(move: Dictionary) -> float: return move.win_rate)
+	worker.analysis_updated.emit([_move(0.60), _move(0.60 - margin * 1.1), _move(0.60 - margin * 0.5)])
+	_expect("hint filter: drops only the move outside the margin when moves are not sorted", win_rates.call() == [0.60, 0.60 - margin * 0.5])
+
+	worker.analysis_updated.emit([_move(0.60), _move(0.65), _move(0.10)])
+	_expect("hint filter: keeps a move with a higher win rate than the first", win_rates.call() == [0.60, 0.65])
+
 	worker.analysis_updated.emit([])
 	_expect("hint filter: clears candidates when the result is empty", main._hint_moves.is_empty())
 	_expect("hint filter: disables the hint button when the result is empty", main.hint_button.disabled)
