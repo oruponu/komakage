@@ -595,6 +595,12 @@ func _check_search_progress_bar() -> void:
 	_expect("AI progress: search_progressed is connected to main",
 			worker.search_progressed.is_connected(main._on_search_progressed))
 
+	for progressed: Signal in [worker.search_progressed, worker.analysis_updated]:
+		progressed.emit([_move(0.75)])
+		main.win_rate_bar._tween.custom_step(1.0)
+		_expect("win-rate bar: stays at 50 in the starting position on %s" % progressed.get_name(), main.win_rate_bar.sente_value_label.text == "50")
+
+	main.game_state.move_count = 2
 	var hints_before: Array[Dictionary] = main._hint_moves.duplicate()
 	worker.search_progressed.emit([_move(0.75)])
 	main.win_rate_bar._tween.custom_step(1.0)

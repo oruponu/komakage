@@ -450,18 +450,18 @@ func _on_search_failed() -> void:
 func _on_search_progressed(moves: Array) -> void:
 	if moves.is_empty():
 		return
-	win_rate_bar.update_bar(_to_sente_win_rate(moves[0].win_rate))
+	_update_win_rate_bar(moves[0].win_rate)
 
 
 func _on_analysis_updated(moves: Array) -> void:
 	if moves.is_empty():
-		win_rate_bar.update_bar(_to_sente_win_rate(0.0))
+		_update_win_rate_bar(0.0)
 		_hint_moves = []
 		_refresh_hint_arrows()
 		_update_button_states()
 		return
 
-	win_rate_bar.update_bar(_to_sente_win_rate(moves[0].win_rate))
+	_update_win_rate_bar(moves[0].win_rate)
 
 	var best_win_rate: float = moves[0].win_rate
 	_hint_moves = []
@@ -473,8 +473,11 @@ func _on_analysis_updated(moves: Array) -> void:
 	_update_button_states()
 
 
-func _to_sente_win_rate(win_rate: float) -> float:
-	return 1.0 - win_rate if game_state.is_gote_turn() else win_rate
+func _update_win_rate_bar(win_rate: float) -> void:
+	if game_state.move_count == 0:
+		win_rate_bar.reset_bar(false)
+		return
+	win_rate_bar.update_bar(1.0 - win_rate if game_state.is_gote_turn() else win_rate)
 
 
 func _on_search_completed(move: Dictionary) -> void:
