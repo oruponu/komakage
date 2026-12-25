@@ -1,4 +1,4 @@
-"""Subset the brush font to the characters used in scripts and scenes."""
+"""Subset the brush font to the characters used in scripts, scenes and license notices."""
 
 import argparse
 from pathlib import Path
@@ -10,18 +10,24 @@ from fontTools.ttLib import TTFont
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "tools" / "fonts" / "source" / "YujiSyuku-Regular.ttf"
 DEFAULT_OUT = ROOT / "assets" / "fonts" / "YujiSyuku-Regular.ttf"
+# The engine's own notices name authors with accented letters.
+LATIN_1 = range(0xA0, 0x100)
 
 
 def collect_chars():
-    """Returns the code points used in scripts and scenes plus printable ASCII.
+    """Returns the code points used in scripts, scenes and license notices plus printable ASCII.
 
-    Exits the process if no script or scene files are found.
+    Exits the process if no script or scene files, or no notices, are found.
     """
     files = sorted((ROOT / "scripts").rglob("*.gd")) + sorted((ROOT / "scenes").rglob("*.tscn"))
     if not files:
         sys.exit("no script or scene files found")
+    notices = sorted((ROOT / "assets" / "licenses").glob("*.txt"))
+    if not notices:
+        sys.exit("no license notices found")
+    notices.append(ROOT / "assets" / "fonts" / "OFL.txt")
     codes = set(range(0x20, 0x7F))
-    for path in files:
+    for path in files + notices:
         codes.update(ord(c) for c in path.read_text(encoding="utf-8") if ord(c) >= 0x20)
     return codes
 
@@ -39,6 +45,7 @@ def main():
         listed = " ".join(f"{chr(code)}(U+{code:04X})" for code in missing)
         print(f"missing: {listed}", file=sys.stderr)
         sys.exit(1)
+    codes.update(code for code in LATIN_1 if code in cmap)
 
     options = subset.Options()
     options.layout_features = ["*"]
