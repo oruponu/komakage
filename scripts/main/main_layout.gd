@@ -13,6 +13,7 @@ const PORTRAIT_SIZE = Vector2(720, 1280)
 const PORTRAIT_BUTTON_HEIGHT = 100.0
 const OVERLAY_Z_INDEX = 20
 const LANDSCAPE_SEAL_GAP = 64.0
+const LANDSCAPE_LICENSE_RECT = Rect2(81, 813, 282, 48)
 
 
 var is_portrait_layout := false
@@ -48,6 +49,7 @@ func _init(screen: Node2D) -> void:
 	_screen.actions.draw.connect(_draw_actions)
 	_screen.move_history_panel.entries_changed.connect(_fit_open_history)
 	_screen.common_dialog.visibility_changed.connect(_update_focus)
+	_screen.license_panel.visibility_changed.connect(_update_focus)
 
 
 static func is_portrait(window_size: Vector2) -> bool:
@@ -99,6 +101,7 @@ func apply(portrait: bool, visible_size: Vector2) -> void:
 		_scroll_history_to_latest()
 	_screen.background.fit(visible_size)
 	_screen.piece_world.fit(visible_size)
+	_screen.license_panel.fit(visible_size)
 	if changed:
 		layout_changed.emit(portrait)
 
@@ -154,11 +157,12 @@ func _fit_open_history() -> void:
 
 
 func _update_focus() -> void:
-	var dialog_open: bool = _screen.common_dialog.visible
+	var dialog_open: bool = _screen.common_dialog.visible or _screen.license_panel.visible
 	var blocked := Control.FOCUS_BEHAVIOR_DISABLED
 	var normal := Control.FOCUS_BEHAVIOR_INHERITED
 	_screen.button_container.focus_behavior_recursive = blocked if dialog_open or _overlay != Overlay.NONE else normal
 	_screen.actions.focus_behavior_recursive = blocked if dialog_open or is_history_open() else normal
+	_screen.license_button.focus_behavior_recursive = blocked if dialog_open or is_history_open() else normal
 	_screen.move_history_panel.focus_behavior_recursive = blocked if dialog_open or is_menu_open() else normal
 
 
@@ -200,12 +204,25 @@ func _configure_buttons(portrait: bool) -> void:
 	tools.queue_redraw()
 
 	var actions: BoxContainer = _screen.actions
+	_configure_license_button(actions if portrait else _screen)
 	actions.vertical = portrait
 	actions.add_theme_constant_override("separation", 12 if portrait else _landscape.actions_separation)
 	for button: Button in actions.get_children():
 		button.custom_minimum_size.y = 92.0 if portrait else 0.0
 		button.theme_type_variation = &"Button" if portrait else &"QuietButton"
 	actions.queue_redraw()
+
+
+func _configure_license_button(parent: Node) -> void:
+	var button: Button = _screen.license_button
+	if button.get_parent() != parent:
+		button.reparent(parent, false)
+	if parent == _screen:
+		button.custom_minimum_size.y = 0.0
+		button.theme_type_variation = &"QuietButton"
+		button.add_theme_font_size_override("font_size", 19)
+	else:
+		button.remove_theme_font_size_override("font_size")
 
 
 func _draw_toolbar() -> void:
@@ -245,7 +262,7 @@ func _apply_portrait(visible_size: Vector2) -> void:
 	var height := PORTRAIT_BUTTON_HEIGHT + minf(roundf(extra * 0.06), 16.0)
 	var tools_y := visible_size.y - height - 19 - roundf(extra * 0.125)
 	_place(_screen.button_container, Vector2(left + 14, tools_y), Vector2(692, height))
-	_place(_screen.actions, Vector2(left + 284, tools_y - 216), Vector2(422, 196))
+	_place(_screen.actions, Vector2(left + 284, tools_y - 320), Vector2(422, 300))
 
 
 func set_last_move_side(is_gote: bool) -> void:
@@ -289,6 +306,7 @@ func _apply_landscape() -> void:
 	_place_landscape(_screen.win_rate_bar, _landscape.win_rate_bar)
 	_place_landscape(_screen.button_container, _landscape.tools)
 	_place_landscape(_screen.actions, _landscape.actions)
+	_place_landscape(_screen.license_button, LANDSCAPE_LICENSE_RECT)
 
 
 func _landscape_offset() -> Vector2:

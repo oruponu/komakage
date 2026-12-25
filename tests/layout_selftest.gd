@@ -24,6 +24,10 @@ func _initialize() -> void:
 		_check_fit(main, size)
 	_check_button_heights(main, 100.0)
 	_check_menu(main)
+	_check_license_button(main)
+	await _check_license_panel(main)
+	await _check_license_keys(main)
+	await _check_license_touch(main)
 	_check_portrait_visibility(main)
 	_check_history(main)
 	await _check_overlay_touch(main)
@@ -155,6 +159,151 @@ func _check_menu(main: Node2D) -> void:
 	main.menu_button.pressed.emit()
 	main.layout.apply(false, Vector2(1600, 900))
 	_expect("menu: orientation change restores direct access to both actions", not main.layout.is_menu_open() and not main.menu_button.visible and main.actions.visible and not main.actions.vertical and not main.history_backdrop.visible)
+	main.layout.apply(true, Vector2(720, 1280))
+
+
+func _check_license_button(main: Node2D) -> void:
+	main.layout.apply(false, Vector2(1600, 900))
+	var button: Button = main.license_button
+	var rects := _rects(main)
+	rects["actions"] = main.actions.get_global_rect()
+	_expect("license: sits below the landscape actions", button.is_visible_in_tree() and button.get_global_rect() == Rect2(81, 813, 282, 48) and rects.values().all(func(rect: Rect2) -> bool: return not rect.intersects(button.get_global_rect())))
+	main.layout.apply(false, Vector2(2100, 900))
+	_expect("license: shifts with the centered layout on wide screens", button.get_global_rect() == Rect2(331, 813, 282, 48))
+
+	for size in [Vector2(720, 1280), Vector2(720, 1558)]:
+		main.layout.apply(true, size)
+		_expect("%s: license appears only in the portrait menu" % size, not button.is_visible_in_tree())
+		main.menu_button.pressed.emit()
+		var actions: BoxContainer = main.actions
+		var commands: Array[Button] = [main.new_game_button, main.resign_button, button]
+		_expect("%s: license is the last command in the menu" % size, button.is_visible_in_tree() and actions.get_children() == commands)
+		_expect("%s: the menu fits above the toolbar" % size, actions.position.y >= 0.0 and actions.get_rect().end.y < main.button_container.position.y and commands.all(func(b: Button) -> bool: return b.custom_minimum_size.y == 92.0) and actions.get_combined_minimum_size().y <= actions.size.y)
+		main.layout.close_overlay()
+
+	for flag: String in ["is_ai_thinking", "is_piece_moving", "is_presenting_ending"]:
+		main.set(flag, true)
+		main._update_button_states()
+		_expect("license: is unavailable during %s" % flag, button.disabled)
+		main.set(flag, false)
+		main._update_button_states()
+		_expect("license: becomes available again after %s" % flag, not button.disabled)
+	main.layout.apply(true, Vector2(720, 1280))
+
+
+func _close_license(main: Node2D) -> void:
+	main.license_panel.close()
+	main.license_panel._tween.custom_step(1.0)
+
+
+func _check_license_panel(main: Node2D) -> void:
+	var panel: LicensePanel = main.license_panel
+	main.menu_button.pressed.emit()
+	main.license_button.pressed.emit()
+	_expect("license: opens the panel and closes the menu", panel.is_open and not main.layout.is_menu_open() and not main.history_backdrop.visible)
+	_close_license(main)
+
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = main.board.to_global(main.board.cell_to_position(2, 6))
+	main._unhandled_input(click)
+	_expect("license: a click selects a piece while the panel is closed", main.input_controller.holding_state() != null)
+	main.license_button.pressed.emit()
+	_expect("license: releases the selected piece", panel.is_open and main.input_controller.holding_state() == null)
+	main._unhandled_input(click)
+	_expect("license: ignores board input while open", main.input_controller.holding_state() == null)
+
+	panel.rows[1].pressed.emit()
+	for args: Array in [[false, Vector2(1600, 900)], [true, Vector2(720, 1280)]]:
+		main.layout.apply(args[0], args[1])
+		await _wait_frames(2)
+		_expect("%s: license stays open and on screen when the orientation changes" % args[1], panel.is_open and panel.text_scroll.visible and panel.title_label.text == panel.rows[1].text and Rect2(Vector2.ZERO, args[1]).encloses(panel.panel.get_global_rect()))
+	_close_license(main)
+
+	main.game_dialogs.request_resign()
+	main.license_button.pressed.emit()
+	_expect("license: does not open over a dialog", main.common_dialog.is_open and not panel.is_open)
+	main.common_dialog.no_button.pressed.emit()
+	main.common_dialog._tween.custom_step(1.0)
+
+	main.layout.apply(false, Vector2(1600, 900))
+	var behind: Array[Control] = [main.button_container, main.actions, main.license_button, main.move_history_panel]
+	main.license_button.pressed.emit()
+	_expect("license: blocks focus from reaching the controls behind", behind.all(func(c: Control) -> bool: return c.focus_behavior_recursive == Control.FOCUS_BEHAVIOR_DISABLED))
+	_close_license(main)
+	_expect("license: returns focus to the controls after closing", behind.all(func(c: Control) -> bool: return c.focus_behavior_recursive == Control.FOCUS_BEHAVIOR_INHERITED))
+	main.layout.set_history_open(true)
+	_expect("license: cannot take focus while the move history is open", main.license_button.focus_behavior_recursive == Control.FOCUS_BEHAVIOR_DISABLED)
+	main.layout.close_overlay()
+	main.layout.apply(true, Vector2(720, 1280))
+
+
+func _press_key(keycode: Key, shift: bool = false) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = keycode
+		event.shift_pressed = shift
+		event.pressed = pressed
+		root.push_input(event)
+	await process_frame
+
+
+func _check_license_keys(main: Node2D) -> void:
+	var panel: LicensePanel = main.license_panel
+	var pressed: Array[Button] = []
+	var behind: Array[Button] = [main.undo_button, main.hint_button, main.history_button, main.menu_button, main.new_game_button, main.resign_button, main.license_button, main.move_history_panel.header]
+	for args: Array in [[true, Vector2(720, 1280)], [false, Vector2(1600, 900)]]:
+		main.layout.apply(args[0], args[1])
+		for view: String in ["list", "notice"]:
+			main.menu_button.disabled = false
+			(main.menu_button if args[0] else main.license_button).grab_focus()
+			main.license_button.pressed.emit()
+			if view == "notice":
+				panel.rows[1].pressed.emit()
+			await _wait_frames(2)
+			for button in behind:
+				button.disabled = false
+				button.pressed.connect(pressed.append.bind(button))
+			await _press_key(KEY_ENTER)
+			_expect("%s: Enter does not press the focused control behind the license %s" % [args[1], view], pressed.is_empty() and panel.is_open and panel.text_scroll.visible == (view == "notice"))
+			panel.footer_button.grab_focus()
+			var stays_inside := true
+			for i in 9:
+				await _press_key(KEY_TAB, i >= 3)
+				var focused := root.gui_get_focus_owner()
+				stays_inside = stays_inside and focused != null and panel.is_ancestor_of(focused)
+			await _press_key(KEY_ENTER)
+			_expect("%s: Tab and Enter stay inside the license %s" % [args[1], view], stays_inside and pressed.is_empty())
+			for button in behind:
+				button.pressed.disconnect(pressed.append.bind(button))
+			pressed.clear()
+			_close_license(main)
+	main._update_button_states()
+	main.layout.apply(true, Vector2(720, 1280))
+
+
+func _check_license_touch(main: Node2D) -> void:
+	var panel: LicensePanel = main.license_panel
+	var pressed: Array[Button] = []
+	var button: Button = main.history_button
+	var record := pressed.append.bind(button)
+	button.pressed.connect(record)
+	main.license_button.pressed.emit()
+	panel._tween.custom_step(1.0)
+	await _wait_frames(2)
+	main.win_rate_bar.hide()
+	var target := panel.footer_button.get_global_rect().get_center()
+	main.button_container.position += target - button.get_global_rect().get_center()
+	await _touch(target)
+	_expect("license: touching close closes the panel", not panel.is_open)
+	_expect("license: touching close does not press the controls behind", pressed.is_empty() and not main.layout.is_history_open())
+	panel._tween.custom_step(1.0)
+	await _touch(target)
+	_expect("license: the controls behind respond again after closing", pressed == [button])
+	button.pressed.disconnect(record)
+	main.win_rate_bar.show()
+	main.layout.close_overlay()
 	main.layout.apply(true, Vector2(720, 1280))
 
 
@@ -415,6 +564,7 @@ func _check_landscape(main: Node2D) -> void:
 	_expect("landscape: gote turn card does not overlap the gote piece stand", not gote_card.intersects(Rect2(main.gote_piece_stand.position, main.gote_piece_stand.get_stand_size())))
 	_expect("landscape: board fills a 756px square", main.board.surface_rect().is_equal_approx(Rect2(422, 41, 756, 756)))
 	_expect("landscape: makes room beside each icon", main.undo_button.icon != null and main.undo_button.icon_alignment == HORIZONTAL_ALIGNMENT_LEFT and main.hint_button.icon_alignment == HORIZONTAL_ALIGNMENT_LEFT)
+	_expect("landscape: the license button is quieter than the actions", main.license_button.theme_type_variation == &"QuietButton" and main.license_button.get_theme_font_size("font_size") < main.new_game_button.get_theme_font_size("font_size"))
 	var history: MoveHistoryPanel = main.move_history_panel
 	var compact_size := history.size
 	history.header.pressed.emit()

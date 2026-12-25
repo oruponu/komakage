@@ -37,6 +37,8 @@ var game_referee: GameReferee
 var game_dialogs: GameDialogs
 var layout: MainLayout
 var background: Background
+var license_button: Button
+var license_panel: LicensePanel
 var piece_world: PieceWorld
 var is_game_active: bool = false
 var is_ai_thinking: bool = false
@@ -87,6 +89,7 @@ func _ready() -> void:
 
 	background = Background.new()
 	add_child(background)
+	_add_license_nodes()
 
 	layout = MainLayout.new(self)
 	layout.layout_changed.connect(_on_layout_changed)
@@ -97,11 +100,25 @@ func _ready() -> void:
 	_restore_game()
 
 
+func _add_license_nodes() -> void:
+	license_button = Button.new()
+	license_button.name = "LicenseButton"
+	license_button.text = LicensePanel.TITLE
+	license_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	license_button.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	license_button.pressed.connect(_on_license_button_pressed)
+	add_child(license_button)
+	license_panel = LicensePanel.new()
+	add_child(license_panel)
+
+
 func _apply_theme() -> void:
 	var theme := WaTheme.create()
 	button_container.theme = theme
 	actions.theme = theme
 	common_dialog.overlay.theme = theme
+	license_button.theme = theme
+	license_panel.overlay.theme = theme
 	move_history_panel.theme = theme
 	win_rate_bar.theme = theme
 	sente_turn_card.theme = theme
@@ -145,6 +162,14 @@ func _on_resign_button_pressed() -> void:
 	await _end_game(GameEnding.Type.RESIGNATION, is_sente_win)
 
 
+func _on_license_button_pressed() -> void:
+	if common_dialog.is_open:
+		return
+	layout.close_overlay()
+	input_controller.cancel_holding()
+	license_panel.open()
+
+
 func _on_history_button_pressed() -> void:
 	input_controller.cancel_holding()
 	layout.set_history_open(not layout.is_history_open())
@@ -175,6 +200,7 @@ func _on_layout_changed(_is_portrait: bool) -> void:
 
 func _update_button_states() -> void:
 	menu_button.disabled = is_game_active and (is_ai_thinking or is_piece_moving or is_presenting_ending)
+	license_button.disabled = menu_button.disabled
 	if not is_game_active:
 		new_game_button.disabled = false
 		undo_button.disabled = not _has_player_move()
@@ -329,7 +355,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if common_dialog.is_open:
+	if common_dialog.is_open or license_panel.is_open:
 		return
 	if layout.is_history_open() or layout.is_menu_open():
 		if event.is_action_pressed("ui_cancel"):
