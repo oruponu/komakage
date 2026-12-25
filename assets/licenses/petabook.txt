@@ -4,7 +4,7 @@ https://yaneuraou.yaneu.com/2025/06/22/2-33m-book-released-for-free/
 https://github.com/yaneurao/YaneuraOu/releases/tag/new_petabook233
 
 第35回世界コンピュータ将棋選手権でやねうら王チームが使用した定跡で、MITライセンスのもとで公開されています。
-駒影では、収録する局面と指し手を絞り込み、評価値を再計算したうえで使用しています。
+駒影では、収録する局面と指し手を絞り込み、評価値を再計算して使用しています。
 
 MIT License
 
