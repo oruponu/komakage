@@ -25,13 +25,8 @@ func _initialize() -> void:
 	if not bytes.is_empty():
 		var font := FontFile.new()
 		font.data = bytes
-		var missing: Array[String] = []
-		for code: int in chars:
-			if not font.has_char(code):
-				missing.append("%s(U+%04X)" % [char(code), code])
-		_check("font subset: has every character used in scripts and scenes", missing.is_empty())
-		if not missing.is_empty():
-			printerr("missing: %s; run tools/fonts/subset_font.py" % " ".join(missing))
+		_check_coverage("font subset: has every character used in scripts and scenes", font, chars)
+		_check_coverage("font subset: has every character used in the license notices", font, _collect_license_chars())
 
 	if _failures == 0:
 		print("Font subset selftest: all passed")
@@ -47,6 +42,25 @@ func _check(test_name: String, condition: bool) -> void:
 	else:
 		_failures += 1
 		printerr("FAILED: " + test_name)
+
+
+func _check_coverage(test_name: String, font: FontFile, chars: Dictionary) -> void:
+	var missing: Array[String] = []
+	for code: int in chars:
+		if not font.has_char(code):
+			missing.append("%s(U+%04X)" % [char(code), code])
+	_check(test_name, missing.is_empty())
+	if not missing.is_empty():
+		printerr("missing: %s; run tools/fonts/subset_font.py" % " ".join(missing))
+
+
+func _collect_license_chars() -> Dictionary:
+	var chars := {}
+	for section in LicenseCatalog.sections():
+		for entry: Dictionary in section.entries:
+			for notice: Dictionary in entry.get("entries", [entry]):
+				_add_chars(notice.name + notice.license + LicenseCatalog.text_of(notice), chars)
+	return chars
 
 
 func _collect_chars() -> Dictionary:
@@ -71,9 +85,13 @@ func _scan(dir_path: String, extension: String, chars: Dictionary) -> void:
 		if FileAccess.get_open_error() != OK:
 			_unreadable.append(path)
 			continue
-		for i in text.length():
-			var code := text.unicode_at(i)
-			if code >= 0x20:
-				chars[code] = true
+		_add_chars(text, chars)
 	for sub_dir in dir.get_directories():
 		_scan(dir_path.path_join(sub_dir), extension, chars)
+
+
+func _add_chars(text: String, chars: Dictionary) -> void:
+	for i in text.length():
+		var code := text.unicode_at(i)
+		if code >= 0x20:
+			chars[code] = true
