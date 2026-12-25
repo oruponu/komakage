@@ -13,6 +13,9 @@ const RULE = Color("d4a86180")
 const GOTE_RATE = Color("76695f")
 const SENTE_RATE = Color("f2cf82")
 const CREST: Texture2D = preload("res://icon.svg")
+const LICENSE_ROW_PADDING = 10
+const LICENSE_COLUMN_WIDTH = 190
+const LICENSE_CHEVRON_SIZE = 18
 
 
 static var STRONG_FONT := _brush_font(0.32)
@@ -154,6 +157,19 @@ static func _add_buttons(theme: Theme) -> void:
 		flat(Color("352419"), Color("b99055")), flat(Color("4e2a1a"), GOLD))
 	theme.set_font_size(&"font_size", &"ChoiceButton", 24)
 	theme.set_color(&"font_color", &"ChoiceButton", SUB_TEXT)
+	for args: Array in [[&"LicenseRow", LICENSE_COLUMN_WIDTH], [&"LicenseGroupRow", LICENSE_CHEVRON_SIZE + LICENSE_ROW_PADDING]]:
+		_button_style(theme, args[0], _license_row_box(Color.TRANSPARENT, args[1]),
+			_license_row_box(Color("e59d361f"), args[1]), _license_row_box(Color("dba94936"), args[1]))
+		theme.set_font_size(&"font_size", args[0], 23)
+
+
+static func _license_row_box(face: Color, column_width: float) -> StyleBoxFlat:
+	var box := flat(face, Color.TRANSPARENT, 0)
+	box.border_color = RULE
+	box.border_width_bottom = 2
+	box.set_content_margin_all(LICENSE_ROW_PADDING)
+	box.content_margin_right = column_width + LICENSE_ROW_PADDING
+	return box
 
 
 static func _history_row_box(current: bool) -> StyleBox:
@@ -205,6 +221,13 @@ static func _add_labels(theme: Theme) -> void:
 		theme.set_color(&"font_color", type, WASHI if type == &"LastMoveLabel" else SUB_TEXT)
 	theme.set_font_size(&"font_size", &"ChoiceRowLabel", 22)
 	theme.set_font_size(&"font_size", &"LastMoveLabel", 27)
+	theme.set_type_variation(&"LicenseHeading", &"Label")
+	theme.set_color(&"font_color", &"LicenseHeading", GOLD)
+	theme.set_font_size(&"font_size", &"LicenseHeading", 22)
+	var heading := StyleBoxEmpty.new()
+	heading.content_margin_top = 22
+	heading.content_margin_bottom = 8
+	theme.set_stylebox(&"normal", &"LicenseHeading", heading)
 
 
 static func _add_scroll_bar(theme: Theme) -> void:
